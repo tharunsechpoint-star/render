@@ -1,0 +1,203 @@
+
+
+{
+    "category": [
+      {
+        "title": "Generic",
+        "icon": "generic"
+      },
+      {
+        "title": "Tunnel",
+        "icon": "tunel"
+      },
+      {
+        "title": "VoIP",
+        "icon": "voip"
+      },
+      {
+        "title": "Mobile",
+        "icon": "mobile"
+      },
+      {
+        "title": "Network Management",
+        "icon": "networkmanagement"
+      },
+      {
+        "title": "Web",
+        "icon": "web"
+      },
+      {
+        "title": "Sharehosting",
+        "icon": "sharehosting"
+      },
+      {
+        "title": "Encrypted",
+        "icon": "encrypted"
+      },
+    {
+      "title": "Health & Fitness",
+      "icon": "healthandfitness"
+    },
+    {
+      "title": "Finance",
+      "icon": "finance"
+    },
+    {
+      "title": "Books & Magazines",
+      "icon": "booksmagazines"
+    },
+    {
+      "title": "M2M IoT",
+      "icon": "m2miot"
+    },
+    {
+      "title": "Organizers",
+      "icon": "organizers"
+    },
+    {
+      "title": "Browsers",
+      "icon": "browsers"
+    },
+    {
+      "title": "Wallet",
+      "icon": "wallet"
+    },
+    {
+      "title": "Smart Home",
+      "icon": "smarthome"
+    },
+    {
+      "title": "Food & Drink",
+      "icon": "fooddrink"
+    },
+    {
+      "title": "P2P",
+      "icon": "p2p"
+    },
+    {
+      "title": "Business",
+      "icon": "business"
+    },
+    {
+      "title": "Messaging",
+      "icon": "messaging"
+    },
+    {
+      "title": "Remote Control",
+      "icon": "remotecontrol"
+    },
+  {
+    "title": "Database",
+    "icon": "database"
+  },
+  {
+    "title": "Conference",
+    "icon": "conference"
+  },
+  {
+    "title": "Deprecated",
+    "icon": "deprecated"
+  },
+  {
+    "title": "Advertisement Analytic Service",
+    "icon": "advertisementanalyticservice"
+  },
+  {
+    "title": "Cloud Cdn Service",
+    "icon": "cloucdnservice"
+  },
+  {
+    "title": "Travel & Transportation",
+    "icon": "traveltransportation"
+  },
+  {
+    "title": "Audio Entertainment",
+    "icon": "audioentertainment"
+  },
+  {
+    "title": "Device Security",
+    "icon": "devicesecurity"
+  },
+  {
+    "title": "Enterprise Services",
+    "icon": "enterpriseservices"
+  },
+  {
+    "title": "Removed",
+    "icon": "removed"
+  },
+  {
+    "title": "Certificate Authority",
+    "icon": "certificateauthority"
+  },
+  {
+    "title": "Development Tools & Services",
+    "icon": "developmenttoolsservices"
+  },
+  {
+    "title": "Gaming",
+    "icon": "gaming"
+  },
+  {
+    "title": "E-Commerce",
+    "icon": "ecommerce"
+  },
+  {
+    "title": "Streaming",
+    "icon": "streaming"
+  },
+  {
+    "title": "Mail",
+    "icon": "mail"
+  },
+  {
+    "title":"Filetransfer",
+    "icon":"filetransfer"
+  },
+  {
+    "title": "Social",
+    "icon": "social"
+  },
+  {
+    "title": "Industrial",
+    "icon": "industrial"
+  },
+  {
+    "title": "News",
+    "icon": "news"
+  },
+  {
+    "title": "Navigation",
+    "icon": "navigation"
+  },
+  {
+    "title": "Pornography",
+    "icon": "pornography"
+  },
+  {
+    "title": "Education",
+    "icon": "education"
+  },
+  {
+    "title": "Multimedia Services",
+    "icon": "multimediaservices"
+  },
+  {
+    "title": "AppStores Updates",
+    "icon": "appStoresupdates"
+  },
+  {
+    "title": "Moved",
+    "icon": "moved"
+  },
+  {
+    "title": "Virtual & Augmented Reality",
+    "icon": "virtualaugmentedreality"
+  },
+  {
+    "title": "Search Engine",
+    "icon": "searchengine"
+  }
+    ]
+  }
+  

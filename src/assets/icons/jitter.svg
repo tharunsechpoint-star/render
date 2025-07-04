@@ -1,0 +1,27 @@
+<svg width="26" height="26" viewBox="0 0 26 26" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g filter="url(#filter0_bii_15839_27235)">
+<rect width="26" height="26" rx="13" fill="#F87C3A" fill-opacity="0.2"/>
+<rect x="5.58971" y="5.58971" width="14.8202" height="14.8202" rx="7.4101" stroke="#F87C3A" stroke-width="0.780011"/>
+<path d="M8.44971 11.3746L8.41162 15.2747M9.48631 10.0746V15.9247M10.5698 9.67609V15.1731M11.5968 9.09957V16.344M12.6242 8.25977V17.7393M13.8718 8.77457L13.811 16.344M15.1694 8.9539V16.344M16.4718 9.67609V16.5747M17.5409 11.6996L17.5879 15.2747" stroke="#F87C3A" stroke-width="0.650009" stroke-linecap="round"/>
+</g>
+<defs>
+<filter id="filter0_bii_15839_27235" x="-3.49556" y="-3.49556" width="32.9911" height="32.9911" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feGaussianBlur in="BackgroundImageFix" stdDeviation="1.74778"/>
+<feComposite in2="SourceAlpha" operator="in" result="effect1_backgroundBlur_15839_27235"/>
+<feBlend mode="normal" in="SourceGraphic" in2="effect1_backgroundBlur_15839_27235" result="shape"/>
+<feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+<feOffset dx="-1.74778" dy="1.74778"/>
+<feGaussianBlur stdDeviation="0.873889"/>
+<feComposite in2="hardAlpha" operator="arithmetic" k2="-1" k3="1"/>
+<feColorMatrix type="matrix" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.1 0"/>
+<feBlend mode="normal" in2="shape" result="effect2_innerShadow_15839_27235"/>
+<feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+<feOffset dx="1.74778" dy="-1.74778"/>
+<feGaussianBlur stdDeviation="0.873889"/>
+<feComposite in2="hardAlpha" operator="arithmetic" k2="-1" k3="1"/>
+<feColorMatrix type="matrix" values="0 0 0 0 0.738488 0 0 0 0 0.370172 0 0 0 0 0.173736 0 0 0 0.1 0"/>
+<feBlend mode="normal" in2="effect2_innerShadow_15839_27235" result="effect3_innerShadow_15839_27235"/>
+</filter>
+</defs>
+</svg>

@@ -1,0 +1,30 @@
+{
+  "status": 200,
+  "msg": "success",
+
+  "acldata": [
+    {
+      "title": "Rule Name",
+      "icon": "verifiedUser"
+    },
+    {
+      "title": "Rule Name",
+      "icon": "stepInto"
+    },
+    {
+      "title": "Rule Name",
+      "icon": "gppBad"
+    }
+  ],
+
+  "selectedfirewalldata": [
+    {
+      "title": "Device Group-1",
+      "icon": "apps"
+    },
+    {
+      "title": "Device Group-2",
+      "icon": "apps"
+    }
+  ]
+}

@@ -1,0 +1,68 @@
+{
+  "status": 200,
+  "msg": "success",
+
+  "firewalldata": [
+    {
+      "title": "All Device Group",
+      "icon": "apps" 
+    },
+    {
+      "title": "Device Group-1",
+      "icon": "apps"
+    },
+    {
+      "title": "Device Group-2",
+      "icon": "apps"
+    },
+    {
+        "title": "Device Group-3",
+        "icon": "apps"
+      },
+      {
+        "title": "Device Group-4",
+        "icon": "apps"
+      },
+      {
+        "title": "Device Group-5",
+        "icon": "apps"
+      },
+      {
+        "title": "Device Group-6",
+        "icon": "apps"
+      },
+      {
+        "title": "Device Group-7",
+        "icon": "apps"
+      },
+      {
+        "title": "Device Group-1",
+        "icon": "apps"
+      },
+      {
+        "title": "Device Group-8",
+        "icon": "apps"
+      },
+      {
+        "title": "Device Group-9",
+        "icon": "apps"
+      },
+      {
+        "title": "Device Group-10",
+        "icon": "apps"
+      }
+  ],
+
+
+  "selectedfirewalldata": [
+    {
+      "title": "Device Group-1",
+      "icon": "apps"
+    },
+    {
+      "title": "Device Group-2",
+      "icon": "apps"
+    }
+  ]
+}
+

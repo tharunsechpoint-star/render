@@ -1,0 +1,1171 @@
+import React, { useState, useMemo, useCallback } from "react";
+import {
+  alpha,
+  Box,
+  Button,
+  Checkbox,
+  CircularProgress,
+  Collapse,
+  IconButton,
+  List,
+  ListItem,
+  ListItemButton,
+  ListItemIcon,
+  ListItemText,
+  Paper,
+  Stack,
+  Typography,
+  useTheme,
+} from "@mui/material";
+import type { GridColDef, GridRenderCellParams } from "@mui/x-data-grid";
+import { Main } from "../../components/buttons/drawer/InnerDrawer";
+import SvgComponent from "../../components/SvgComponent";
+import DotComponent from "../../components/DotComponent";
+import HeaderBtn from "../../components/header/HeaderBtn";
+import EmptyPage from "../../components/EmptyPage";
+import { Virtuoso } from "react-virtuoso";
+import { TransitionGroup } from "react-transition-group";
+import { useToast } from "../../components/snackBar/SnackBarComponent";
+import type {
+  AppGroupResponse,
+  SaveAppGroupPayload,
+} from "./appGroupPoliciesInterface";
+import { useInfiniteQuery, useMutation } from "@tanstack/react-query";
+import {
+  deleteAppGroupPolicies,
+  getAllAppGroupPolicies,
+  saveAppGroupPolicies,
+  selectedAllowAppGroupFiles,
+  selectedDenyAppGroupFiles,
+} from "./appGroupPoliciesService";
+import CommonModal from "../../components/modal/CommonModal";
+import CustomFormControlLabel from "../../components/CustomFormControlLabel";
+import SearchInputs from "../../components/SearchInputs";
+import ConfirmModal from "../../components/ConfirmModal";
+
+// Types
+interface PolicyRow {
+  id: number;
+  name: string;
+  applicationCount: number;
+  action: string;
+}
+
+interface ReusableTableProps {
+  columns: GridColDef[];
+  rows: any[];
+  sx?: any;
+}
+
+interface PolicyPanelProps {
+  title: string;
+  description: string;
+  columns: GridColDef[];
+  rows: any[];
+  btnTitle: string;
+  onAddClick: () => void;
+}
+
+// Reusable Table Component that mimics DataGrid behavior
+const ReusableTable: React.FC<ReusableTableProps> = ({ columns, rows, sx }) => {
+  const theme = useTheme();
+
+  return (
+    <Stack
+      gap="4px"
+      sx={{
+        flex: 1,
+        height: "100%",
+        overflowY: "auto",
+        scrollbarWidth: "none",
+        ...sx,
+      }}
+    >
+      {/* Table Header */}
+      <Box
+        sx={{
+          padding: "6px 6px 0px 6px",
+          position: "sticky",
+          top: 0,
+          zIndex: 1,
+          backgroundColor: "background.paper",
+        }}
+      >
+        <Paper
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            borderRadius: "8px",
+            boxShadow: theme.customShadows.md,
+            padding: "8px 12px",
+          }}
+        >
+          {columns.map((col) => (
+            <Box
+              key={col.field}
+              sx={{
+                flex: col.flex || "inherit",
+                minWidth: col.minWidth || "100px",
+                maxWidth: col.maxWidth,
+                width: col.width,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: col.align || "flex-start",
+              }}
+            >
+              <Typography
+                sx={{
+                  fontSize: "14px",
+                  fontWeight: "500",
+                  color: "text.primary",
+                }}
+              >
+                {col.headerName}
+              </Typography>
+            </Box>
+          ))}
+        </Paper>
+      </Box>
+      {/* Table Body */}
+      <Stack style={{}}>
+        {rows.length < 10000 ? (
+          <TransitionGroup
+            style={{
+              height: "100%",
+              display: "flex",
+              flexDirection: "column",
+              gap: "4px",
+              overflowY: "auto",
+              overflowX: "hidden",
+              padding: "0px 6px 6px 6px",
+            }}
+          >
+            {rows.map((row, index) => {
+              return (
+                <Collapse key={index} in={true} timeout={500}>
+                  <Paper
+                    sx={{
+                      display: "flex",
+                      alignItems: "center",
+                      borderRadius: "8px",
+                      boxShadow: theme.customShadows.md,
+                      padding: "8px 12px",
+                      transition: "all 250ms ease",
+                      // zIndex: 0,
+                      "&:hover": {
+                        transform: "scale(1.009)",
+                        zIndex: 1,
+                      },
+                    }}
+                  >
+                    {columns.map((col) => {
+                      const value = row[col.field];
+
+                      // Create params object similar to DataGrid
+                      const params: GridRenderCellParams<any, any, any> = {
+                        id: row.id,
+                        field: col.field,
+                        value,
+                        row,
+                        colDef: col as any,
+                        cellMode: "view",
+                        rowNode: {
+                          id: row.id,
+                          parent: "",
+                          depth: 0,
+                          groupingKey: null,
+                          groupingField: null,
+                        } as any,
+                        hasFocus: false,
+                        tabIndex: -1,
+                        api: {} as any,
+                      };
+
+                      // Determine what to render
+                      const cellContent = col.renderCell
+                        ? col.renderCell(params)
+                        : value;
+
+                      return (
+                        <Box
+                          key={`${row.id}-${col.field}`}
+                          sx={{
+                            flex: col.flex || "inherit",
+                            minWidth: col.minWidth || "100px",
+                            maxWidth: col.maxWidth,
+                            width: col.width,
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: col.align || "flex-start",
+                          }}
+                        >
+                          {col.renderCell ? (
+                            cellContent
+                          ) : (
+                            <Typography
+                              sx={{
+                                fontSize: "14px",
+                                fontWeight: "400",
+                                color: "text.primary",
+                              }}
+                            >
+                              {cellContent}
+                            </Typography>
+                          )}
+                        </Box>
+                      );
+                    })}
+                  </Paper>
+                </Collapse>
+              );
+            })}
+          </TransitionGroup>
+        ) : (
+          <Virtuoso
+            style={{ height: "100%" }}
+            data={rows}
+            itemContent={(index, row) => (
+              <Collapse key={index} in={true} timeout={500}>
+                <Paper
+                  sx={{
+                    display: "flex",
+                    alignItems: "center",
+                    borderRadius: "8px",
+                    boxShadow: theme.customShadows.md,
+                    padding: "8px 12px",
+                    transition: "all 250ms ease",
+                    zIndex: 0,
+                    "&:hover": {
+                      transform: "scale(1.009)",
+                      zIndex: 1,
+                    },
+                  }}
+                >
+                  {columns.map((col) => {
+                    const value = row[col.field];
+
+                    // Create params object similar to DataGrid
+                    const params: GridRenderCellParams<any, any, any> = {
+                      id: row.id,
+                      field: col.field,
+                      value,
+                      row,
+                      colDef: col as any,
+                      cellMode: "view",
+                      rowNode: {
+                        id: row.id,
+                        parent: "",
+                        depth: 0,
+                        groupingKey: null,
+                        groupingField: null,
+                      } as any,
+                      hasFocus: false,
+                      tabIndex: -1,
+                      api: {} as any,
+                    };
+
+                    // Determine what to render
+                    const cellContent = col.renderCell
+                      ? col.renderCell(params)
+                      : value;
+
+                    return (
+                      <Box
+                        key={`${row.id}-${col.field}`}
+                        sx={{
+                          flex: col.flex || "inherit",
+                          minWidth: col.minWidth || "100px",
+                          maxWidth: col.maxWidth,
+                          width: col.width,
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: col.align || "flex-start",
+                        }}
+                      >
+                        {col.renderCell ? (
+                          cellContent
+                        ) : (
+                          <Typography
+                            sx={{
+                              fontSize: "14px",
+                              fontWeight: "400",
+                              color: "text.primary",
+                            }}
+                          >
+                            {cellContent}
+                          </Typography>
+                        )}
+                      </Box>
+                    );
+                  })}
+                </Paper>
+              </Collapse>
+            )}
+          />
+        )}
+      </Stack>
+    </Stack>
+  );
+};
+
+// Policy Panel Component
+const PolicyPanel: React.FC<PolicyPanelProps> = ({
+  title,
+  description,
+  columns,
+  rows,
+  btnTitle,
+  onAddClick,
+}) => {
+  const theme = useTheme();
+
+  return (
+    <Stack
+      gap={1}
+      flex={1}
+      sx={{
+        boxShadow: theme.customShadows.md,
+        overflowY: "auto",
+        height: "100%",
+      }}
+    >
+      {/* Panel Header */}
+      <Paper
+        sx={{
+          padding: 2,
+          borderRadius: "8px",
+          boxShadow: theme.customShadows.md,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 1,
+        }}
+      >
+        <Stack direction="row" alignItems="center" gap={1.5}>
+          <DotComponent />
+          <Stack>
+            <Typography
+              variant="h1"
+              sx={{
+                fontSize: "15px",
+                fontWeight: 600,
+                lineHeight: "24px",
+              }}
+            >
+              {title}
+            </Typography>
+            <Typography
+              sx={{
+                color: "text.secondary",
+                fontSize: "12px",
+                fontWeight: 400,
+                lineHeight: "20px",
+              }}
+            >
+              {description}
+            </Typography>
+          </Stack>
+        </Stack>
+        {rows.length > 0 && (
+          <Box>
+            <HeaderBtn title={btnTitle} icon="add" handleOnclick={onAddClick} />
+          </Box>
+        )}
+      </Paper>
+
+      {/* Panel Content */}
+      <Stack
+        sx={{
+          backgroundColor: "background.bgColor",
+          borderRadius: "0px 0px 8px 8px",
+          border: `5px solid ${theme.palette.background.paper}`,
+          flex: 1,
+          overflowY: "auto",
+          height: "100%",
+        }}
+      >
+        {rows.length > 0 ? (
+          <ReusableTable columns={columns} rows={rows} />
+        ) : (
+          <EmptyPage
+            title="No files selected"
+            subTitle={
+              title.includes("Allow")
+                ? "Select uploaded URL, IPv4, or IPv6 files to assign them for whitelisting"
+                : "Select uploaded URL, IPv4, or IPv6 files to assign them for blacklisting"
+            }
+            btnText={
+              title.includes("Allow") ? "Add Allow List" : "Add Deny List"
+            }
+            onClickHandle={onAddClick}
+          />
+        )}
+      </Stack>
+    </Stack>
+  );
+};
+
+// Main Component
+const AppGroupPolicies: React.FC = () => {
+  const theme = useTheme();
+  const { showToast } = useToast();
+  const [allowListRows, setAllowListRows] = useState<PolicyRow[]>([
+    { id: 1, name: "google.txt", applicationCount: 10, action: "Remove" },
+    { id: 2, name: "facebook.txt", applicationCount: 20, action: "Remove" },
+    { id: 3, name: "youtube.txt", applicationCount: 30, action: "Remove" },
+  ]);
+
+  const [denyListRows, setDenyListRows] = useState<PolicyRow[]>([
+    { id: 1, name: "StarLink.txt", applicationCount: 40, action: "Remove" },
+    { id: 2, name: "Razor.txt", applicationCount: 50, action: "Remove" },
+    { id: 3, name: "Twitter.txt", applicationCount: 60, action: "Remove" },
+  ]);
+
+  const [openSelectFileModal, setOpenSelectFileModal] = useState<{
+    open: boolean;
+    allowedDeny: "allowed" | "deny" | null;
+    selectAll: boolean;
+  }>({ open: false, allowedDeny: null, selectAll: false });
+
+  const [allGroups, setAllGroups] = useState<AppGroupResponse[]>([
+    { id: 1, name: "Super Cars", applicationCount: "10" },
+    { id: 2, name: "Super Bats", applicationCount: "20" },
+    { id: 3, name: "Super Dogs", applicationCount: "30" },
+    { id: 4, name: "Super Cats", applicationCount: "40" },
+    { id: 5, name: "Super Birds", applicationCount: "50" },
+    { id: 6, name: "Super Fish", applicationCount: "60" },
+  ]);
+
+  const [selectedGroups, setSelectedGroups] = useState<AppGroupResponse[]>([]);
+  const [searchAllGroups, setSearchAllGroups] = useState<string>("");
+  const [appGroupsLoading, setAppGroupsLoading] = useState<boolean>(false);
+  const [openConfirmModal, setOpenConfirmModal] = useState<{
+    open: boolean;
+    allowedDeny: "allowed" | "deny" | null;
+    deleteItemName: string;
+    id: number;
+  }>({ open: false, allowedDeny: null, deleteItemName: "", id: 0 });
+
+  const chunkSize = 20;
+
+  const handleRemoveFromAllowlist = useCallback(
+    (id: number, deleteItemName: string) => {
+      setOpenConfirmModal({
+        open: true,
+        allowedDeny: "allowed",
+        deleteItemName: deleteItemName,
+        id: id,
+      });
+    },
+    []
+  );
+
+  const handleRemoveFromDenylist = useCallback(
+    (id: number, deleteItemName: string) => {
+      setOpenConfirmModal({
+        open: true,
+        allowedDeny: "deny",
+        deleteItemName: deleteItemName,
+        id: id,
+      });
+    },
+    []
+  );
+
+  // Define columns with renderCell similar to DataGrid
+  const createColumns = useCallback(
+    (onRemove: (id: number, deleteItemName: string) => void): GridColDef[] => [
+      {
+        field: "name",
+        flex: 1,
+        headerName: "App Group",
+        sortable: false,
+      },
+      {
+        field: "applicationCount",
+        flex: 1,
+        headerName: "App Count",
+      },
+      {
+        field: "action",
+        headerName: "Action",
+        flex: 1,
+        sortable: false,
+        renderCell: (params: GridRenderCellParams) => (
+          <Button
+            color="error"
+            size="small"
+            onClick={() => onRemove(params.row.id, params.row.name)}
+          >
+            {params.value}
+          </Button>
+        ),
+      },
+    ],
+    []
+  );
+
+  const allowlistColumns = useMemo(
+    () => createColumns(handleRemoveFromAllowlist),
+    [createColumns, handleRemoveFromAllowlist]
+  );
+
+  const denylistColumns = useMemo(
+    () => createColumns(handleRemoveFromDenylist),
+    [createColumns, handleRemoveFromDenylist]
+  );
+
+  const handleAddToAllowlist = useCallback(() => {
+    console.log("Add to whitelist");
+    setAllowListRows((prev) => [
+      ...prev,
+      {
+        id: prev.length + 1,
+        name: "Apple",
+        applicationCount: 10,
+        action: "Remove",
+      },
+    ]);
+    setOpenSelectFileModal({
+      open: true,
+      allowedDeny: "allowed",
+      selectAll: false,
+    });
+  }, []);
+
+  const handleAddToDenylist = useCallback(() => {
+    console.log("Add to blacklist");
+    setDenyListRows((prev) => [
+      ...prev,
+      {
+        id: prev.length + 1,
+        name: "Apple",
+        applicationCount: 10,
+        action: "Remove",
+      },
+    ]);
+    setOpenSelectFileModal({
+      open: true,
+      allowedDeny: "deny",
+      selectAll: false,
+    });
+  }, []);
+
+  const {
+    mutate: deleteAppGroup,
+    isPending: deleteAppGroupPending,
+  } = useMutation({
+    mutationKey: ["deleteAppGroup"],
+    mutationFn: (payload: SaveAppGroupPayload) =>
+      deleteAppGroupPolicies(payload),
+    onError: (error: any) => {
+      console.log(error);
+      const err = error.response.data.message;
+      showToast(err || "Something went wrong", "error");
+    },
+    onSuccess: (data) => {
+      console.log(data);
+    },
+  });
+
+  const handleCloseSelectFileModal = () => {
+    setOpenSelectFileModal({
+      open: false,
+      allowedDeny: null,
+      selectAll: false,
+    });
+    setSelectedGroups([]);
+  };
+
+  const isChecked =
+    (selectedGroups.length > 0 &&
+      selectedGroups.length === allGroups?.length) ||
+    false;
+  const isLocalServerIndeterminate =
+    (selectedGroups.length > 0 &&
+      allGroups &&
+      selectedGroups.length < allGroups.length) ||
+    false;
+
+  const filteredAllGroups = useMemo(() => {
+    if (allGroups) {
+      return allGroups.filter((files) =>
+        files.name.toLowerCase().includes(searchAllGroups.toLowerCase())
+      );
+    }
+    return [];
+  }, [allGroups, searchAllGroups]);
+
+  const handleSelectAllServerFiles = () => {
+    if (selectedGroups.length === allGroups?.length) {
+      setSelectedGroups([]);
+      setOpenSelectFileModal((prev) => ({ ...prev, selectAll: false }));
+    } else {
+      setSelectedGroups(allGroups);
+      setOpenSelectFileModal((prev) => ({ ...prev, selectAll: true }));
+    }
+  };
+
+  const handleSelectionFile = (file: AppGroupResponse) => {
+    setSelectedGroups((prevSelected) => {
+      const isSelected = prevSelected.some(
+        (selectedFile) => selectedFile.name === file.name
+      );
+
+      if (isSelected) {
+        // Remove the file if already selected
+        setOpenSelectFileModal((prev) => ({ ...prev, selectAll: false }));
+        return prevSelected.filter(
+          (selectedFile) => selectedFile.name !== file.name
+        );
+      } else {
+        const newSelectedFiles = [...prevSelected, file];
+        //if all files selecting individually then selectAll true
+        if (newSelectedFiles.length === allGroups?.length) {
+          setOpenSelectFileModal((prev) => ({ ...prev, selectAll: true }));
+        }
+        // Add the file if not selected
+        return newSelectedFiles;
+      }
+    });
+  };
+
+  const { mutate: saveFiles, isPending: saveFilesPending } = useMutation({
+    mutationKey: ["saveUrlPolicies"],
+    mutationFn: (payload: SaveAppGroupPayload) => saveAppGroupPolicies(payload),
+    onError: (error: any) => {
+      console.log(error);
+      const err = error.response.data.message;
+      showToast(err || "Something went wrong", "error");
+    },
+    onSuccess: (data) => {
+      console.log(data);
+    },
+  });
+
+  const saveFilesHandler = () => {
+    const payload = {
+      allowedDeny: openSelectFileModal.allowedDeny || "allowed",
+      appGroupIds: selectedGroups.map((file) => file.id),
+      selectAll: openSelectFileModal.selectAll,
+    };
+    saveFiles(payload);
+  };
+
+  const {
+    data: allAppGroups,
+    isLoading: allAppGroupsLoading,
+    fetchNextPage: fetchNextAllAppGroupsPage,
+    hasNextPage: hasNextAllAppGroupsPage,
+    isFetchingNextPage: isFetchingNextAllAppGroupsPage,
+  } = useInfiniteQuery({
+    queryKey: ["allAppGroups"],
+    queryFn: ({ pageParam = 1 }) =>
+      getAllAppGroupPolicies({
+        chunkSize,
+        page: pageParam,
+        searchQuery: "",
+      }),
+    getNextPageParam: (lastPage, allPages) => {
+      const totalPages = lastPage.totalPages;
+      return totalPages > allPages.length ? allPages.length + 1 : undefined;
+    },
+    initialPageParam: 1,
+    retry: false,
+  });
+  const {
+    data: allowList,
+    isLoading: allowListLoading,
+    fetchNextPage: fetchNextAllowPage,
+    hasNextPage: hasNextAllowPage,
+    isFetchingNextPage: isFetchingNextAllowPage,
+  } = useInfiniteQuery({
+    queryKey: ["allowAppGroupList"],
+    queryFn: ({ pageParam = 1 }) =>
+      selectedAllowAppGroupFiles({
+        chunkSize,
+        page: pageParam,
+        searchQuery: "",
+      }),
+    getNextPageParam: (lastPage, allPages) => {
+      const totalPages = lastPage.totalPages;
+      return totalPages > allPages.length ? allPages.length + 1 : undefined;
+    },
+    initialPageParam: 1,
+    retry: false,
+  });
+
+  const {
+    data: denyList,
+    isLoading: denyListLoading,
+    fetchNextPage: fetchNextDenyPage,
+    hasNextPage: hasNextDenyPage,
+    isFetchingNextPage: isFetchingNextDenyPage,
+  } = useInfiniteQuery({
+    queryKey: ["denyAppGroupList"],
+    queryFn: ({ pageParam = 1 }) =>
+      selectedDenyAppGroupFiles({
+        chunkSize,
+        page: pageParam,
+        searchQuery: "",
+      }),
+    getNextPageParam: (lastPage, allPages) => {
+      const totalPages = lastPage.totalPages;
+      return totalPages > allPages.length ? allPages.length + 1 : undefined;
+    },
+    initialPageParam: 1,
+    retry: false,
+  });
+
+  const handleOperation = () => {
+    if (openConfirmModal.allowedDeny === "allowed") {
+      setAllowListRows((prev) =>
+        prev.filter((row) => row.id !== openConfirmModal.id)
+      );
+      deleteAppGroup({
+        appGroupIds: [openConfirmModal.id],
+        allowedDeny: "allowed",
+        selectAll: false,
+      });
+    } else {
+      setDenyListRows((prev) =>
+        prev.filter((row) => row.id !== openConfirmModal.id)
+      );
+      deleteAppGroup({
+        appGroupIds: [openConfirmModal.id],
+        allowedDeny: "deny",
+        selectAll: false,
+      });
+    }
+    setOpenConfirmModal({
+      open: false,
+      allowedDeny: null,
+      deleteItemName: "",
+      id: 0,
+    });
+  };
+
+  const handleModalClose = () => {
+    setOpenConfirmModal({
+      open: false,
+      allowedDeny: null,
+      deleteItemName: "",
+      id: 0,
+    });
+  };
+
+  return (
+    <Main
+      open={true}
+      sx={{
+        height: "100%",
+        display: "flex",
+        flexDirection: "column",
+      }}
+    >
+      <Paper
+        sx={{
+          padding: 2,
+          borderRadius: "8px 8px 0px 0px",
+          boxShadow: theme.customShadows.md,
+          display: "flex",
+          alignItems: "center",
+          gap: 1,
+        }}
+      >
+        <Box
+          sx={{
+            padding: 1,
+            borderRadius: "50%",
+            backgroundColor: alpha(theme.palette.info.main, 0.16),
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <SvgComponent
+            icon="folder"
+            style={{ fill: theme.palette.info.light }}
+          />
+        </Box>
+
+        <Typography
+          variant="h1"
+          sx={{
+            fontSize: "18px",
+            fontWeight: 600,
+            lineHeight: "24px",
+            color: "text.primary",
+          }}
+        >
+          App Group Policies
+        </Typography>
+      </Paper>
+
+      <Box
+        sx={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))",
+          gap: "8px",
+          backgroundColor: "background.contentBgColor",
+          flex: 1,
+          padding: 2,
+          overflow: "hidden",
+        }}
+      >
+        <Stack sx={{ overflowY: "auto", flex: 1, height: "100%" }}>
+          <PolicyPanel
+            title="Allow list"
+            description="Select files to allow access to specific URLs or IPs."
+            columns={allowlistColumns}
+            rows={allowListRows}
+            btnTitle="Add to Allow List"
+            onAddClick={handleAddToAllowlist}
+          />
+        </Stack>
+
+        <Stack sx={{ overflowY: "auto", flex: 1, height: "100%" }}>
+          <PolicyPanel
+            title="Deny list"
+            description="Select files to deny access to specific URLs or IPs."
+            columns={denylistColumns}
+            rows={denyListRows}
+            btnTitle="Add to Deny List"
+            onAddClick={handleAddToDenylist}
+          />
+        </Stack>
+      </Box>
+      <CommonModal
+        dilogMaxWidth="807px"
+        open={openSelectFileModal.open}
+        handleClose={handleCloseSelectFileModal}
+        handleSave={saveFilesHandler}
+        apiLoading={saveFilesPending}
+        btnProps={{
+          disabled: saveFilesPending || selectedGroups.length === 0,
+        }}
+      >
+        <Stack
+          sx={{
+            backgroundColor: theme.palette.background.paper,
+            padding: "6px 24px 8px 24px",
+            gap: "12px",
+          }}
+        >
+          <Stack
+            direction={"row"}
+            justifyContent={"space-between"}
+            alignItems={"center"}
+          >
+            <Typography
+              variant="h1"
+              sx={{
+                fontSize: "16px",
+                fontWeight: 600,
+                lineHeight: "28px",
+                color: "text.secondary",
+              }}
+            >
+              Select App Groups for{" "}
+              {openSelectFileModal.allowedDeny === "deny"
+                ? "Deny List"
+                : openSelectFileModal.allowedDeny === "allowed"
+                ? "Allow List"
+                : ""}
+            </Typography>
+            <IconButton
+              sx={{
+                transition: "transform 250ms ease-in-out",
+                ":hover": {
+                  transform: "rotate(90deg)",
+                },
+              }}
+              onClick={handleCloseSelectFileModal}
+            >
+              <SvgComponent icon="close" style={{ fill: "currentcolor" }} />
+            </IconButton>
+          </Stack>
+          <Stack
+            direction={"row"}
+            sx={{
+              height: "350px",
+              padding: "6px",
+              backgroundColor: "background.contentBgColor",
+              gap: "6px",
+            }}
+          >
+            <Stack
+              sx={{
+                flex: 1,
+                height: "100%",
+                overflow: "auto",
+                border: "4px solid",
+                borderColor: "background.paper",
+                borderRadius: "0px 0px 8px 8px",
+                gap: "2px",
+              }}
+            >
+              <Paper
+                sx={{
+                  padding: "6px 12px",
+                  display: "flex",
+                  gap: "4px",
+                  alignItems: "center",
+                  boxShadow: theme.customShadows.md,
+                  borderRadius: "4px",
+                }}
+              >
+                <CustomFormControlLabel
+                  label={"Select All"}
+                  controlProps={{
+                    checked: isChecked,
+                    indeterminate: isLocalServerIndeterminate,
+                  }}
+                  onChange={() => handleSelectAllServerFiles()}
+                />
+                <Paper
+                  sx={{
+                    flex: 1,
+                    boxShadow: theme.customShadows.md,
+                    padding: "2px 6px",
+                  }}
+                >
+                  <SearchInputs
+                    value={searchAllGroups}
+                    handleSearch={(e) => setSearchAllGroups(e.target.value)}
+                    placeholder="Search app groups"
+                    colorBlue
+                    onClear={() => setSearchAllGroups("")}
+                  />
+                </Paper>
+              </Paper>
+              <List
+                sx={{
+                  flex: 1,
+                  gap: "1px",
+                  bgcolor: "background.paper",
+                  overflowY: "auto",
+                  scrollbarWidth: "none",
+                  "&::-webkit-scrollbar": {
+                    display: "none",
+                  },
+                }}
+              >
+                {appGroupsLoading ? (
+                  <Box
+                    sx={{
+                      width: "100%",
+                      height: "100%",
+                      display: "grid",
+                      placeItems: "center",
+                    }}
+                  >
+                    <CircularProgress />
+                  </Box>
+                ) : (
+                  <Virtuoso
+                    style={{
+                      height: "100%",
+                      scrollbarWidth: "none",
+                    }}
+                    data={filteredAllGroups}
+                    itemContent={(index, appGroup) => {
+                      const isSelected = !!selectedGroups.find(
+                        (x) => x.name === appGroup.name
+                      );
+                      const labelId = `checkbox-list-label-${index}`;
+                      return (
+                        <ListItem
+                          key={`${appGroup.name} ${index}`}
+                          sx={{
+                            borderRadius: "8px",
+                            boxShadow: theme.customShadows.md,
+                          }}
+                          disablePadding
+                          secondaryAction={
+                            <Typography
+                              sx={{
+                                color: "text.secondary",
+                                fontSize: "13px",
+                                fontWeight: 500,
+                              }}
+                            >
+                              {appGroup.applicationCount} Apps
+                            </Typography>
+                          }
+                        >
+                          <ListItemButton
+                            role={undefined}
+                            onClick={() => handleSelectionFile(appGroup)}
+                          >
+                            <ListItemIcon
+                              sx={{
+                                minWidth: "fit-content",
+                              }}
+                            >
+                              <Checkbox
+                                edge="start"
+                                checked={isSelected}
+                                tabIndex={-1}
+                                disableRipple
+                                aria-labelledby={labelId}
+                              />
+                            </ListItemIcon>
+                            <ListItemText
+                              sx={{
+                                fontWeight: 500,
+                                fontSize: "14px",
+                              }}
+                              id={labelId}
+                              primary={appGroup.name}
+                              slotProps={{
+                                primary: {
+                                  sx: {
+                                    fontWeight: 500,
+                                    fontSize: "14px",
+                                    textOverflow: "ellipsis",
+                                    overflow: "hidden",
+                                    maxWidth: "222px",
+                                    whiteSpace: "pre",
+                                  },
+                                },
+                              }}
+                            />
+                          </ListItemButton>
+                        </ListItem>
+                      );
+                    }}
+                    endReached={() => {
+                      console.log("reached last");
+                    }}
+                    components={{
+                      Footer: () => (
+                        <Box
+                          sx={{
+                            height: 50,
+                            width: "100%",
+                            display: "flex",
+                            justifyContent: "center",
+                            alignItems: "center",
+                          }}
+                        >
+                          <CircularProgress size={22} />
+                        </Box>
+                      ),
+                    }}
+                  />
+                )}
+                {filteredAllGroups?.length === 0 && !appGroupsLoading && (
+                  <Box
+                    sx={{
+                      width: "100%",
+                      height: "100%",
+                      display: "grid",
+                      placeItems: "center",
+                    }}
+                  >
+                    <Typography>No App Groups</Typography>
+                  </Box>
+                )}
+              </List>
+            </Stack>
+            <Stack
+              sx={{
+                flex: 1,
+                height: "100%",
+                overflow: "auto",
+                border: "4px solid",
+                borderColor: "background.paper",
+                borderRadius: "0px 0px 8px 8px",
+                gap: "4px",
+              }}
+            >
+              <Stack
+                direction={"row"}
+                alignItems={"center"}
+                sx={{
+                  padding: "16px",
+                  gap: "8px",
+                  borderRadius: "4px",
+                  backgroundColor: "background.paper",
+                }}
+              >
+                <DotComponent />
+                <Typography
+                  variant="h1"
+                  sx={{ fontSize: "15px", fontWeight: "600" }}
+                >
+                  Selected App Groups
+                </Typography>
+              </Stack>
+              <Stack
+                sx={{
+                  overflowY: "auto",
+                  scrollbarWidth: "none",
+                }}
+              >
+                <TransitionGroup
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "4px",
+                  }}
+                >
+                  {selectedGroups.map((appGroup, index) => (
+                    <Collapse key={index}>
+                      <Paper
+                        key={index + appGroup.name}
+                        sx={{
+                          display: "flex",
+                          alignItems: "center",
+                          width: "100%",
+                          justifyContent: "space-between",
+                          padding: "8px 16px",
+                          gap: "8px",
+                          textOverflow: "ellipsis",
+                          overflow: "hidden",
+                          boxShadow: theme.customShadows.md,
+                        }}
+                      >
+                        <Typography
+                          sx={{
+                            flex: 1,
+                          }}
+                        >
+                          {appGroup.name}
+                        </Typography>
+                        <IconButton
+                          onClick={() => handleSelectionFile(appGroup)}
+                        >
+                          <SvgComponent
+                            icon="close"
+                            style={{ fill: "currentcolor" }}
+                          />
+                        </IconButton>
+                      </Paper>
+                    </Collapse>
+                  ))}
+                </TransitionGroup>
+              </Stack>
+            </Stack>
+          </Stack>
+        </Stack>
+      </CommonModal>
+      <ConfirmModal
+        open={openConfirmModal.open}
+        handleModalClose={handleModalClose}
+        handleOperation={handleOperation}
+        headerTitle="Delete App Group"
+        headerSubText={`Are you sure you want to delete this app group`}
+        deleteItemName={openConfirmModal.deleteItemName}
+        btnTitle="Delete"
+        color="error"
+      />
+    </Main>
+  );
+};
+
+export default AppGroupPolicies;
+
+// Export the ReusableTable for use in other components
+export { ReusableTable };

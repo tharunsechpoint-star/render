@@ -1,0 +1,41 @@
+.custom-datepicker {
+    width: 100%;
+    padding: 12px 6px;
+    font-size: 15px;
+    font-weight: 500;
+    border: none;
+    border-radius: 8px;
+    outline: none;
+    color: #6c757d; /* text.secondary equivalent */
+    background-color: white;
+    box-shadow: inset 0 0 0 1px #ccc;
+ 
+  }
+  
+  .custom-datepicker::placeholder {
+    color: #6c757d;
+    font-weight: 500;
+    opacity: 1;
+  }
+  
+  .custom-datepicker:focus {
+    box-shadow: inset 0 0 0 2px #097ec2; /* Primary color */
+  }
+  
+.row-hover {
+  position: relative;
+}
+
+.row-hover .hoverView {
+  display: none;
+}
+
+.row-hover:hover .hoverView {
+  display: flex;
+}
+
+[data-testid="virtuoso-item-list"] {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
