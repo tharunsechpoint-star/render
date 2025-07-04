@@ -21,7 +21,7 @@ export interface ccsConfig {
 
 export interface configPayload {
   mgmtIpFirst:string;
-  primaryCcsMgmtIp: string;
+ primaryCcsMgmtIp: string;
   primaryCcsMetadataIp: string;
   secondaryCcsMgmtIp: string;
   secondaryCcsMetadataIp: string;

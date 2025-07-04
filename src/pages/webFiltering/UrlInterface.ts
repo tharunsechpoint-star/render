@@ -357,7 +357,7 @@ export interface localServerFile {
   fileSize: number;
 }
 export interface payloadLocalServerFiles {
-  type: "hashed" |  "url" | "ipv4" | "ipv6" | "http";
+  type: "hashed" |  "url" | "ipv4" | "ipv6";
   fileName: string[];
 }
 

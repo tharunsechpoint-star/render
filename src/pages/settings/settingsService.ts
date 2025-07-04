@@ -5,6 +5,8 @@ import type { configPayload, ccsConfig } from "./settingsInterface";
 
 const base_url = SERVICE_URL.BASE_URL;
 
+ 
+
 export const getCcsConfig = async (): Promise<ccsConfig> => {
   const url = base_url + "/ccs/";
   const method = HttpMethod.GET;
