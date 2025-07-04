@@ -72,12 +72,14 @@ export const uploadNonClassifiedFile = async (
   onProgress: React.Dispatch<React.SetStateAction<number>>,
   onSpeedUpdate: React.Dispatch<React.SetStateAction<string>>,
   signal: AbortSignal,
-  fileName?: string | undefined
+  fileType:string,
+  fileName?: string | undefined,
 ) => {
   let url = non_classified_path;
   const formData = new FormData();
   formData.append("type", type || "");
   formData.append("file", file);
+  formData.append("file", fileType);
   if (fileName) {
     url = url + `/over-write`;
     formData.append("name", fileName);
@@ -119,7 +121,9 @@ export const multiUploadNonClassifiedFiles = async (
   onProgress: React.Dispatch<React.SetStateAction<number[]>>,
   onSpeedUpdate: React.Dispatch<React.SetStateAction<string[]>>,
   signal: AbortSignal,
-  fileName?: string | undefined
+  fileType?:string | undefined,
+  fileName?: string | undefined,
+
 ) => {
   let url = non_classified_path;
   const isOverwrite = !!fileName;
@@ -144,11 +148,12 @@ export const multiUploadNonClassifiedFiles = async (
     const formData = new FormData();
     formData.append("type", type || "");
     formData.append("file", file);
-
-    // Only add the name if we're in overwrite mode
     if (isOverwrite && fileName) {
       formData.append("name", fileName);
     }
+    formData.append("fileType", fileType||"");
+
+    // Only add the name if we're in overwrite mode
 
     const method = HttpMethod.POST;
     const headers = new AxiosHeaders();
@@ -196,80 +201,6 @@ export const multiUploadNonClassifiedFiles = async (
   return Promise.all(uploadPromises);
 };
 
-// export const multiUploadNonClassifiedFiles = async (
-//   type: string | undefined,
-//   files: File[],
-//   onProgress: React.Dispatch<React.SetStateAction<number[]>>,
-//   onSpeedUpdate: React.Dispatch<React.SetStateAction<string[]>>,
-//   signal: AbortSignal,
-//   fileName?: string | undefined
-// ) => {
-//   let url = non_classified_path;
-//   const isOverwrite = !!fileName;
-
-//   // Initialize progress and speed arrays
-//   const initialProgress = [0]; // Single progress for all files
-//   const initialSpeeds = ["0.00 Mbps"]; // Single speed for all files
-//   onProgress(initialProgress);
-//   onSpeedUpdate(initialSpeeds);
-
-//   // For overwrite, we need to use the specific URL path
-//   if (isOverwrite) {
-//     url = url + `/over-write`;
-//   }
-
-//   // Create a single FormData object for all files
-//   const formData = new FormData();
-//   formData.append("type", type || "");
-//   files.forEach((file) => {
-//     formData.append("files", file);
-//   });
-
-//   // Only add the name if we're in overwrite mode
-//   if (isOverwrite && fileName) {
-//     formData.append("name", fileName);
-//   }
-
-//   const method = HttpMethod.POST;
-//   const headers = new AxiosHeaders();
-//   headers.set("Content-Type", "multipart/form-data");
-
-//   let lastTime = Date.now();
-//   let lastLoaded = 0;
-
-//   // Make a single API call for all files
-//   return makeApiCall(url, method, formData, headers, "json", {
-//     onUploadProgress: (progressEvent) => {
-//       // Use optional chaining and nullish coalescing to handle undefined total
-//       const total =
-//         progressEvent.total ?? files.reduce((sum, file) => sum + file.size, 0);
-
-//       // Update progress for all files
-//       onProgress(() => {
-//         const progress = Math.round((progressEvent.loaded * 100) / total);
-//         return [progress];
-//       });
-
-//       // Calculate speed
-//       const currentTime = Date.now();
-//       const elapsedTime = (currentTime - lastTime) / 1000; // Convert to seconds
-//       const uploadedSinceLast = progressEvent.loaded - lastLoaded; // Bytes uploaded
-
-//       if (elapsedTime > 0) {
-//         const speedInMbps = (uploadedSinceLast * 8) / (elapsedTime * 1_000_000); // Convert to Mbps
-
-//         onSpeedUpdate(() => {
-//           return [`${speedInMbps.toFixed(2)} Mbps`];
-//         });
-//       }
-
-//       lastTime = currentTime;
-//       lastLoaded = progressEvent.loaded;
-//     },
-//     signal,
-//   });
-// };
-
 export const getHistoryFiles = async (
   fileName: string | undefined
 ): Promise<{
@@ -316,21 +247,17 @@ export const getSingleFileDetails = async (
 };
 
 export const deleteFile = async (
-  names: string[]
-): Promise<{
-  message: string;
-}> => {
+  names: string[] | string
+): Promise<{ message: string }> => {
   const nameArray = Array.isArray(names) ? names : [names];
 
-  // Build URL with query parameters for multiple names
-  const queryParams = nameArray
-    .map((name) => `name[]=${encodeURIComponent(name)}`)
-    .join("&");
+  // Compose the URL (no query params needed)
+  const url = `${non_classified_path}/`;
 
-  const url = non_classified_path + `/?${queryParams}`;
-  const method = HttpMethod.DELETE;
-  return makeApiCall(url, method);
+  // Send a DELETE request with a JSON body
+  return makeApiCall(url, HttpMethod.DELETE, { names: nameArray });
 };
+
 
 export const downloadFiles = async (fileNames: string[][]) => {
   const base_url = SERVICE_URL.BASE_URL;
