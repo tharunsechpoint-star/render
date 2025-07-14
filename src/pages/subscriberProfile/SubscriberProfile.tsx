@@ -29,6 +29,7 @@ import type {
   UpdateSubscriberProfilePayload,
 } from "./subscriberProfileInterface";
 
+import type { Response } from "../subscriberRateLimit/subscriberRateLimitInterface";
 import { Drawer, Main } from "../../components/buttons/drawer/InnerDrawer";
 import { drawerWidth } from "../../utils/constants";
 import SvgComponent from "../../components/SvgComponent";
@@ -52,6 +53,7 @@ import type {
   SubscriberProfileResponse,
   SubscriberProfile,
 } from "./subscriberProfileInterface";
+import type { AxiosError } from "axios";
 
 const SubscriberProfile: React.FC = () => {
   const queryClient = useQueryClient();
@@ -82,7 +84,6 @@ const SubscriberProfile: React.FC = () => {
     data: subscribersData,
     isLoading: isLoadingSubscribers,
     error: subscribersError,
-    refetch: refetchSubscribers,
   } = useQuery<SubscriberProfileResponse<SubscriberListResponse>>({
     queryKey: [
       "getProfileSubscribers",
@@ -122,6 +123,7 @@ const SubscriberProfile: React.FC = () => {
   useEffect(() => {
     console.log("openEditModal", editModalOpen);
   }, [editModalOpen]);
+
   // Handle opening the edit modal
   const handleOpenEditModal = (profileId: number) => {
     setCurrentProfileId(profileId);
@@ -134,45 +136,64 @@ const SubscriberProfile: React.FC = () => {
 
       setIsSaving(true);
       try {
-        await updateProfileSubscribers(currentProfileId, subscriberChanges);
-
-        // Invalidate all queries that start with 'getPlansubscribers' to refresh the data
-        await refetchSubscribers();
-
-        showToast("Subscribers updated successfully");
-        setEditModalOpen(false);
-      } catch (error) {
-        console.error("Error updating subscribers:", error);
-        showToast(
-          "Failed to update subscribers. Please try again.",
-          "error",
-          3000
+        const response = await updateProfileSubscribers(
+          currentProfileId,
+          subscriberChanges
         );
+
+        // Invalidate both subscriber and profile queries to refresh the data
+        await Promise.all([
+          queryClient.invalidateQueries({
+            queryKey: ["getProfileSubscribers"],
+            refetchType: "all",
+            exact: false,
+          }),
+          queryClient.invalidateQueries({
+            queryKey: ["getAllSubscriberProfiles"],
+            refetchType: "all",
+            exact: false,
+          }),
+        ]);
+
+        // Update the activeIndex state to reflect that this profile now has subscribers
+        // This ensures the Edit button appears immediately
+        setActiveIndex((prev) => ({
+          ...prev,
+          hasSubscribers: true,
+        }));
+
+        showToast(response?.message, "success", 3000);
+        setEditModalOpen(false);
+      } catch (error: any) {
+        const errorMessage = error.response?.data?.message;
+        showToast(errorMessage, "error", 3000);
       } finally {
         setIsSaving(false);
       }
     },
-    [currentProfileId]
+    [currentProfileId, queryClient, showToast]
   );
+
   const toggelDrawer = () => {
     setInnerDrawerOpen((prev) => !prev);
   };
 
   const {
-    data: ccsConfig,
-    isLoading: ccsLoading,
-    isError: ccsError,
-    refetch: refetchCcs,
+    data: gmsConfig,
+    isLoading: gmsLoading,
+    isError: gmsError,
+    refetch: refetchGms,
   } = useCcsConfig();
 
   const {
     data,
     isLoading,
     isError: isProfilesError,
+    error,
     refetch,
   } = useQuery<
     SubscriberProfileResponse<ProfileListResponse>,
-    Error,
+    AxiosError<Response>,
     SubscriberProfile[]
   >({
     queryKey: ["getAllSubscriberProfiles", activeIndex.index],
@@ -186,6 +207,13 @@ const SubscriberProfile: React.FC = () => {
     select: (response) => response.data.profileDetails,
     placeholderData: keepPreviousData,
   });
+
+  useEffect(() => {
+    if (isProfilesError) {
+      const errorMessage = error?.response?.data?.message || "";
+      showToast(errorMessage, "error", 3000);
+    }
+  }, [isProfilesError, error, showToast]);
 
   const filteredProfiles = useMemo(() => {
     const searchTerm = searchProfile.toLowerCase();
@@ -252,17 +280,30 @@ const SubscriberProfile: React.FC = () => {
     activeIndex.hasSubscribers,
   ]);
 
+  // Update activeIndex.hasSubscribers based on current subscribers data
   useEffect(() => {
-    if (apiFailed && !isProfilesError && !ccsError) {
+    if (subscribersData?.data?.subscribers && activeIndex.index) {
+      const hasSubscribers = subscribersData.data.subscribers.length > 0;
+      if (hasSubscribers !== activeIndex.hasSubscribers) {
+        setActiveIndex((prev) => ({
+          ...prev,
+          hasSubscribers: hasSubscribers,
+        }));
+      }
+    }
+  }, [subscribersData, activeIndex.index, activeIndex.hasSubscribers]);
+
+  useEffect(() => {
+    if (apiFailed && !isProfilesError && !gmsError) {
       setApiFailed(false);
     }
-  }, [apiFailed, isProfilesError, ccsError]);
+  }, [apiFailed, isProfilesError, gmsError]);
+
   const handleRetry = useCallback(async () => {
     setApiFailed(true); // ✅ Reset state before retrying
     await refetch();
-    await refetchCcs();
-  }, [isProfilesError, ccsError]);
-  // const profiles:profileObj[] = [];
+    await refetchGms();
+  }, [refetch, refetchGms]);
 
   const belowLarge = useMediaQuery(theme.breakpoints.down("lg"));
   useEffect(() => {
@@ -273,7 +314,7 @@ const SubscriberProfile: React.FC = () => {
       // If above 'lg' and the drawer is closed, toggle (open) it
       setInnerDrawerOpen((prev) => !prev);
     }
-  }, [belowLarge]);
+  }, [belowLarge, innerDrawerOpen]);
 
   const handleSetTab = (item: SubscriberProfile, index: number) => {
     if (activeIndex.index === index) {
@@ -294,7 +335,7 @@ const SubscriberProfile: React.FC = () => {
     memoizedProfiles?.length
   );
 
-  return apiFailed || isProfilesError || ccsError ? (
+  return apiFailed || isProfilesError ? (
     <SomethingWentWrong onRetry={handleRetry} isLoading={isLoading} />
   ) : !isLoading && (!memoizedProfiles || memoizedProfiles.length === 0) ? (
     <Fragment>
@@ -302,9 +343,9 @@ const SubscriberProfile: React.FC = () => {
         backgroundIcon={false}
         title="No Profiles are created !!"
         subTitle={"Start creating Profiles by attaching files."}
-        btnText="create"
+        // btnText="create"
         // onClickHandle={openCreate}
-        disabled={!!ccsConfig?.ccsStatus}
+        disabled={!!gmsConfig?.ccsStatus}
       />
     </Fragment>
   ) : (
@@ -338,7 +379,6 @@ const SubscriberProfile: React.FC = () => {
             sx={{
               display: "flex",
               flexDirection: "column",
-              // height: "92%",
               flex: 1,
               backgroundColor: "background.bgColor",
               overflow: "hidden",
@@ -610,7 +650,6 @@ const SubscriberProfile: React.FC = () => {
               display: "flex",
               flexDirection: "column",
               overflowX: "auto",
-              // gap: "6px",
             }}
           >
             <Paper
@@ -651,7 +690,7 @@ const SubscriberProfile: React.FC = () => {
                       textTransform: "capitalize",
                     }}
                   >
-                    {activeIndex.name || "No Profile"}
+                    {activeIndex.name || "No Rate Limit Plan"}
                   </Typography>
                 </Box>
               </Box>
@@ -662,7 +701,7 @@ const SubscriberProfile: React.FC = () => {
                     handleOpenEditModal(activeIndex.index);
                   }}
                   buttonProps={{ size: "large" }}
-                  disabled={!!ccsConfig?.ccsStatus}
+                  disabled={!!gmsConfig?.ccsStatus}
                 />
               )}
             </Paper>
