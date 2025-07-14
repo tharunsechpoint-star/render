@@ -281,7 +281,7 @@ const SideNav: React.FC = () => {
                     pathName === "/dpi-firewall-policy/view" ||
                     pathName === "/dpi-firewall-policy/create"||
                     pathName === "/subscriber-profile" ||
-                    pathName === "/subscriber-rate-plan" ||
+                    pathName === "/subscriber-rate-limit" ||
                     pathName === "/subscriber-app-group" ||
                     pathName === "/subscriber-app-group-rate-limit"
               }

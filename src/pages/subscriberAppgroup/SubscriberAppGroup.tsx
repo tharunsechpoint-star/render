@@ -1,547 +1,696 @@
+import React, {
+  Fragment,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import {
-  alpha,
+  Typography,
   Box,
-  Checkbox,
-  CircularProgress,
+  alpha,
   Divider,
-  IconButton,
-  List,
-  ListItem,
-  ListItemButton,
-  ListItemIcon,
-  ListItemText,
   Paper,
-  Stack,
+  Fade,
+  useTheme,
   Tooltip,
+  IconButton,
+  useMediaQuery,
 } from "@mui/material";
-import { useCallback, useState } from "react";
-import { Typography } from "@mui/material";
+import EmptyPage from "../../components/EmptyPage";
+import {
+  useQuery,
+  useQueryClient,
+  keepPreviousData,
+} from "@tanstack/react-query";
+
 import { Drawer, Main } from "../../components/buttons/drawer/InnerDrawer";
 import { drawerWidth } from "../../utils/constants";
 import SvgComponent from "../../components/SvgComponent";
 import HeaderBtn from "../../components/header/HeaderBtn";
-import SearchInputs from "../../components/SearchInputs";
 import { TransitionGroup } from "react-transition-group";
-import { useTheme } from "@mui/material";
-import { useNavigate } from "react-router-dom";
+import { getFormattedDate } from "../../common/helper/helper";
+import { useToast } from "../../components/snackBar/SnackBarComponent";
+import SearchInputs from "../../components/SearchInputs";
+import SomethingWentWrong from "../../components/SomethingWentWrong";
 import { useCcsConfig } from "../../hooks/useCcsConfig";
-import EmptyPage from "../../components/EmptyPage";
-import CommonModal from "../../components/modal/CommonModal";
-import CustomFormControlLabel from "../../components/CustomFormControlLabel";
-import { useInfiniteQuery } from "@tanstack/react-query";
-import { debounce } from "lodash";
-import { getSubscribers } from "./subscriberAppGroupService";
-import { Virtuoso } from "react-virtuoso";
-import type { SubscriberGeneric } from "./subscriberAppgroupInterface";
 
-const SubscriberAppGroup = () => {
+import SubscriberTable from "../../components/SubscriberTable";
+import SubscriberSelectionModal from "../../components/SubscriberSelectionModal";
+import { getAllAppGroups, getAppGroupSubscribers, updateAppGroupSubscribers } from "./subscriberAppGroupService";
+import type { AppGroup, AppGroupListResponse, AppGroupResponse, UpdateAppGroupPayload, SubscriberListResponse } from "./subscriberAppGroupInterface";
+
+
+const SubscriberAppGroup: React.FC = () => {
+  const queryClient = useQueryClient();
   const theme = useTheme();
-  const navigate = useNavigate();
+  const { showToast } = useToast();
+
+  // State for subscriber edit modal
+  const [editModalOpen, setEditModalOpen] = useState(false);
+  const [currentAppGroupId, setCurrentAppGroupId] = useState<number | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
   const [innerDrawerOpen, setInnerDrawerOpen] = useState(true);
-  const [searchProfile, setSearchProfile] = useState("");
   const [activeIndex, setActiveIndex] = useState<{
     name: string;
     index: number;
-    subscribers: boolean;
-  }>({ name: "", index: 0, subscribers: false });
-  const [openAddSubscriber, setOpenAddSubscriber] = useState(false);
-  const [searchSubscriber, setSearchSubscriber] = useState("");
-  const [debouncedSearchSubscriber, setDebouncedSearchSubscriber] = useState(
-    ""
-  );
-  const [selectedSubscribers, setSelectedSubscribers] = useState<
-    SubscriberGeneric[]
-  >([]);
-  const [selectAll, setSelectAll] = useState(false);
+    hasSubscribers: boolean;
+  }>({ name: "", index: 0, hasSubscribers: false });
 
+  const [apiFailed, setApiFailed] = useState(false);
+
+  const [searchAppGroup, setSearchAppGroup] = useState<string>("");
+
+
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(10);
+  const [searchQuery, setSearchQuery] = useState('');
+
+  // Fetch subscribers for the selected plan
   const {
-    data: ccsConfig,
-    isLoading: ccsLoading,
-    isError: ccsError,
-    refetch: refetchCcs,
-  } = useCcsConfig();
+    data: subscribersData,
+    isLoading: isLoadingSubscribers,
+    error: subscribersError
+  } = useQuery<AppGroupResponse<SubscriberListResponse>>({
+    queryKey: ['getAppGroupSubscribers', activeIndex.index, page, pageSize, searchQuery],
+    queryFn: () =>
+      getAppGroupSubscribers(activeIndex.index, {
+        chunkSize: pageSize,
+        initialOffset: page * pageSize,
+        searchParam: searchQuery,
+      }),
+    enabled: !!activeIndex.index,
+    placeholderData: keepPreviousData,
+    retry: false,
+  });
 
+  // Handle page change
+  const handlePageChange = useCallback((newPage: number) => {
+    setPage(newPage);
+  }, []);
+
+  // Handle page size change
+  const handlePageSizeChange = useCallback((newPageSize: number) => {
+    setPageSize(newPageSize);
+    setPage(0); // Reset to first page when changing page size
+  }, []);
+
+  // Handle search
+  const handleSearch = useCallback((value: string) => {
+    setSearchQuery(value);
+    setPage(0); // Reset to first page when searching
+  }, []);
+
+  useEffect(() => {
+    console.log("openEditModal", editModalOpen);
+  }, [editModalOpen]);
+  // Handle opening the edit modal
+  const handleOpenEditModal = (appGroupId: number) => {
+    setCurrentAppGroupId(appGroupId);
+    setEditModalOpen(true);
+  };
+
+  const handleSaveSubscribers = useCallback(
+    async (subscriberChanges: UpdateAppGroupPayload) => {
+      if (!currentAppGroupId) return;
+
+      setIsSaving(true);
+      try {
+        const response = await updateAppGroupSubscribers(currentAppGroupId, subscriberChanges);
+        
+        // Invalidate all queries that start with 'getAppGroupSubscribers' to refresh the data
+        await queryClient.invalidateQueries({
+          queryKey: ["getAppGroupSubscribers"],
+          refetchType: "all",
+          exact: false,
+        });
+
+        showToast(response?.message, "success", 3000);
+        setEditModalOpen(false);
+      } catch (error: any) {
+        console.error("Error updating subscribers:", error);
+        const errorMessage = error.response?.data?.message;
+        showToast(errorMessage, "error", 3000);
+      } finally {
+        setIsSaving(false);
+      }
+    },
+    [currentAppGroupId, queryClient]
+  );
   const toggelDrawer = () => {
     setInnerDrawerOpen((prev) => !prev);
   };
 
-  const handleEditProfile = () => {
-    // navigate(`/profiles/edit/${activeIndex.index}`);
-  };
-
-  const handleAddSubscriber = () => {
-    setOpenAddSubscriber(true);
-  };
-
-  const handleCloseModal = () => {
-    setOpenAddSubscriber(false);
-  };
-
-  const debounceText = debounce(
-    async (name: string, checkFn: (name: string) => void) => {
-      checkFn(name);
-    },
-    500
-  );
-
-  const chunkSize = 5;
 
   const {
-    data,
-    isLoading,
-    isError,
-    fetchNextPage,
-    hasNextPage,
-    isFetchingNextPage,
-    hasNextPage:hasSelectedSubscribersNextPage,
-  } = useInfiniteQuery({
-    queryKey: ["subscriberAppGroup", debouncedSearchSubscriber],
-    queryFn: async ({ pageParam = 0 }) => {
-      const response = await getSubscribers({
-        chunkSize,
-        initialOffset: pageParam,
-        searchParam: debouncedSearchSubscriber,
-      });
-      console.log("response", response);
-      return {
-        allSubscribers: response.data.all,
-        selectedSubscribers: response.data.selected,
-        totalCount: response.data.length,
-        totalPages: response.data.totalPage,
-      };
-    },
-    initialPageParam: 0,
-    getNextPageParam: (lastPage, allPages) => {
-      const totalFetched = allPages.reduce(
-        (sum, page) => sum + page.allSubscribers.length,
-        0
-      );
-      if (totalFetched >= lastPage.totalCount) {
-        return undefined;
-      }
-      return allPages.length;
-    },
+    data: gmsConfig,
+    isLoading: gmsLoading,
+    isError: gmsError,
+    refetch: refetchGms,
+  } = useCcsConfig();
+
+  const { data, isLoading, isError: isAppGroupsError, refetch } = useQuery<
+    AppGroupResponse<AppGroupListResponse>,
+    Error,
+    AppGroup[]
+  >({
+    queryKey: ["getAllAppGroups", activeIndex.index],
+    queryFn: () => getAllAppGroups({
+      chunkSize: 10,
+      initialOffset: 0,
+      searchParam: "",
+    }),
+    retry: false,
+    select: (response) => response.data.appGroupBlockings,
+    placeholderData: keepPreviousData,
   });
 
-  const subscribers = data?.pages.flatMap((page) => page.allSubscribers) || [];
 
-  console.log("subscribers", subscribers);
 
-  const handleSelectAll = () => {
-    if (selectAll) {
-      setSelectedSubscribers([]);
-      setSelectAll(false);
-    } else {
-      setSelectedSubscribers(subscribers);
-      setSelectAll(true);
-    }
-  };
-
-  const handleCheckboxChange = (subscriber: SubscriberGeneric) => {
-    const isAlreadySelected = selectedSubscribers.some(
-      (s) => String(s.id) === String(subscriber.id)
-    );
-    let newSelectedSubscribers: SubscriberGeneric[];
-    if (isAlreadySelected) {
-      newSelectedSubscribers = selectedSubscribers.filter(
-        (s) => String(s.id) !== String(subscriber.id)
+  const filteredAppGroups = useMemo(() => {
+    const searchTerm = searchAppGroup.toLowerCase();
+    if (data && data.length > 0) {
+      return data?.filter((item: AppGroup) =>
+        item.name.toLowerCase().includes(searchTerm)
       );
-      setSelectAll(false);
-    } else {
-      newSelectedSubscribers = [...selectedSubscribers, subscriber];
-      // if selecting last file then also select all true
-      if (newSelectedSubscribers.length === subscribers.length) {
-        setSelectAll(true);
-      }else{
-        setSelectAll(false);
-      }
     }
-    setSelectedSubscribers(newSelectedSubscribers);
+    return [];
+  }, [data, searchAppGroup]);
+
+  // Use the data directly from the query, which is already transformed by the select function
+  const memoizedAppGroups = useMemo(() => data || [], [data]);
+
+  // Debug log for memoized profiles
+  useEffect(() => {
+    console.log('Memoized profiles:', memoizedAppGroups);
+  }, [memoizedAppGroups]);
+
+  useEffect(() => {
+    if (memoizedAppGroups && memoizedAppGroups.length > 0) {
+      const appGroup = memoizedAppGroups.find((item) =>
+        activeIndex.name ? item.name === activeIndex.name : item.id === activeIndex.index
+      ) || memoizedAppGroups[0]; // Fallback to first profile if not found
+
+      // Only update if something actually changed
+      if (appGroup && (
+        appGroup.id !== activeIndex.index ||
+        appGroup.name !== activeIndex.name ||
+        Boolean(appGroup.subscriberAttached) !== activeIndex.hasSubscribers
+      )) {
+        setActiveIndex({
+          index: appGroup.id,
+          name: appGroup.name,
+          hasSubscribers: Boolean(appGroup.subscriberAttached),
+        });
+      }
+    } else if (memoizedAppGroups?.length === 0 &&
+      (activeIndex.name !== "" ||
+        activeIndex.index !== 0 ||
+        activeIndex.hasSubscribers !== false)) {
+      setActiveIndex({
+        name: "",
+        index: 0,
+        hasSubscribers: false,
+      });
+    }
+  }, [memoizedAppGroups, activeIndex.name, activeIndex.index, activeIndex.hasSubscribers]);
+
+
+
+  useEffect(() => {
+    if (apiFailed && !isAppGroupsError && !gmsError) {
+      setApiFailed(false);
+    }
+  }, [apiFailed, isAppGroupsError, gmsError]);
+  const handleRetry = useCallback(async () => {
+    setApiFailed(true); // ✅ Reset state before retrying
+    await refetch();
+    await refetchGms();
+  }, [isAppGroupsError, gmsError]);
+  // const profiles:profileObj[] = [];
+
+  const belowLarge = useMediaQuery(theme.breakpoints.down("lg"));
+  useEffect(() => {
+    if (belowLarge && innerDrawerOpen) {
+      // If below 'lg' and the drawer is open, toggle (close) it
+      setInnerDrawerOpen((prev) => !prev);
+    } else if (!belowLarge && !innerDrawerOpen) {
+      // If above 'lg' and the drawer is closed, toggle (open) it
+      setInnerDrawerOpen((prev) => !prev);
+    }
+  }, [belowLarge]);
+
+  const handleSetTab = (item: AppGroup, index: number) => {
+    if (activeIndex.index === index) {
+      return;
+    }
+    setActiveIndex({
+      name: item.name,
+      index,
+      hasSubscribers: item.subscriberAttached > 0,
+    });
   };
-
-  const indeterminate =
-    selectedSubscribers.length > 0 &&
-    selectedSubscribers.length < subscribers.length;
-
-  return (
-    <Box
-      sx={{
-        display: "flex",
-        width: "100%",
-        height: "100%",
-        overflow: "hidden",
-      }}
-    >
-      <Drawer
+  
+  return apiFailed || isAppGroupsError || gmsError ? (
+    <SomethingWentWrong
+      onRetry={handleRetry}
+      isLoading={isLoading}
+    />
+  ) : (!isLoading && (!memoizedAppGroups || memoizedAppGroups.length === 0)) ? (
+    <Fragment>
+      <EmptyPage
+        backgroundIcon={false}
+        title="No AppGroups are created !!"
+        subTitle={
+          "Start creating AppGroups by attaching files."
+        }
+        btnText="create"
+        // onClickHandle={openCreate}
+        disabled={!!gmsConfig?.ccsStatus}
+      />
+    </Fragment>
+  ) : (
+    <Fragment>
+      <Box
         sx={{
-          zIndex: innerDrawerOpen ? 1 : 0,
-          position: "relative",
-          width: drawerWidth,
-          flexShrink: 0,
-          "& .MuiDrawer-paper": {
-            width: drawerWidth,
-            boxSizing: "border-box",
-            borderRight: "1px solid transparent",
-            borderColor: "divider",
-          },
+          display: "flex",
+          width: "100%",
+          height: "100%",
+          overflow: "hidden",
         }}
-        variant="persistent"
-        anchor="left"
-        open={innerDrawerOpen}
       >
-        <Box
+        <Drawer
           sx={{
-            display: "flex",
-            flexDirection: "column",
-            // height: "92%",
-            flex: 1,
-            backgroundColor: "background.bgColor",
-            overflow: "hidden",
+            zIndex: innerDrawerOpen ? 1 : 0,
+            position: "relative",
+            width: drawerWidth,
+            flexShrink: 0,
+            "& .MuiDrawer-paper": {
+              width: drawerWidth,
+              boxSizing: "border-box",
+              borderRight: "1px solid transparent",
+              borderColor: "divider",
+            },
           }}
+          variant="persistent"
+          anchor="left"
+          open={innerDrawerOpen}
         >
           <Box
             sx={{
-              padding: "16px 24px",
               display: "flex",
               flexDirection: "column",
-              gap: "8px",
+              // height: "92%",
+              flex: 1,
+              backgroundColor: "background.bgColor",
+              overflow: "hidden",
             }}
           >
             <Box
               sx={{
+                padding: "16px 24px",
                 display: "flex",
-                flexDirection: "row",
-                justifyContent: "flex-start",
-                gap: "12px",
-                alignItems: "center",
-                position: "relative",
+                flexDirection: "column",
+                gap: "8px",
               }}
             >
               <Box
                 sx={{
-                  padding: "5px",
-                  borderRadius: "50%",
                   display: "flex",
-                  alignItem: "center",
-                  backgroundColor: alpha("#00BCD4", 0.16),
-                }}
-              >
-                <SvgComponent
-                  icon="folder"
-                  style={{ fill: "#00BCD4", width: "22px", height: "22px" }}
-                />
-              </Box>
-              <Typography
-                variant={"h6"}
-                sx={{
-                  fontWeight: 600,
-                  fontFamily: "Montserrat",
-                  fontSize: "18px",
-                  textTransform: "capitalize",
-                }}
-              >
-                Subscriber App Group
-              </Typography>
-            </Box>
-          </Box>
-          <Divider />
-          <Box
-            sx={{
-              position: "relative",
-              display: "flex",
-              height: "100%",
-              flexDirection: "column",
-              overflowY: "auto",
-            }}
-          >
-            <Box
-              sx={{
-                flex: 1,
-                display: "flex",
-                gap: "8px",
-                flexDirection: "column",
-                overflowY: "auto",
-                padding: "8px",
-                alignItems: "center",
-                width: "100%",
-              }}
-            >
-              <Paper
-                sx={{
-                  width: "100%",
-                  padding: "4px 8px",
-                  borderRadius: "8px",
-                }}
-              >
-                <SearchInputs
-                  value={searchProfile}
-                  handleSearch={(e: any) => setSearchProfile(e.target.value)}
-                  placeholder="Search Profiles"
-                  colorBlue
-                  onClear={() => setSearchProfile("")}
-                />
-              </Paper>
-              <TransitionGroup
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: "8px",
+                  flexDirection: "row",
+                  justifyContent: "flex-start",
+                  gap: "12px",
                   alignItems: "center",
-                  width: "100%",
-                  flex: 1,
-                  overflowY: "auto",
+                  position: "relative",
                 }}
               >
-                <Typography
+                <Box
                   sx={{
-                    width: "100%",
-                    textAlign: "center",
-                    padding: "6px",
+                    padding: "5px",
+                    borderRadius: "50%",
+                    display: "flex",
+                    alignItem: "center",
+                    backgroundColor: alpha("#00BCD4", 0.16),
                   }}
                 >
-                  No results found
-                </Typography>
-              </TransitionGroup>
-            </Box>
-          </Box>
-        </Box>
-      </Drawer>
-      <Main open={innerDrawerOpen}>
-        <Box
-          sx={{
-            flex: 1,
-            height: "100%",
-            width: "100%",
-            backgroundColor: "background.contentBgColor",
-            display: "flex",
-            flexDirection: "column",
-            overflowX: "auto",
-            // gap: "6px",
-          }}
-        >
-          <Paper
-            sx={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              padding: "10px 14px",
-              borderRadius: 0,
-              boxShadow: theme.customShadows.sm,
-            }}
-          >
-            <Box>
-              <Box sx={{ display: "flex", alignItems: "center", gap: "12px" }}>
-                <Tooltip title={innerDrawerOpen ? "close" : "open"}>
-                  <IconButton aria-label="open drawer" onClick={toggelDrawer}>
-                    {innerDrawerOpen ? (
-                      <SvgComponent
-                        icon="leftPanelClose"
-                        style={{ fill: "currentcolor" }}
-                      />
-                    ) : (
-                      <SvgComponent
-                        icon="leftPanelOpen"
-                        style={{ fill: "currentcolor" }}
-                      />
-                    )}
-                  </IconButton>
-                </Tooltip>
+                  <SvgComponent
+                    icon="folder"
+                    style={{ fill: "#00BCD4", width: "22px", height: "22px" }}
+                  />
+                </Box>
                 <Typography
-                  variant={"h5"}
+                  variant={"h6"}
                   sx={{
                     fontWeight: 600,
                     fontFamily: "Montserrat",
-                    fontSize: "20px",
+                    fontSize: "18px",
                     textTransform: "capitalize",
                   }}
                 >
-                  {activeIndex.name || "No Subscriber App Group"}
+                  Subscriber AppGroup
                 </Typography>
               </Box>
             </Box>
-            <HeaderBtn
-              title="Edit"
-              icon="edit"
-              handleOnclick={handleEditProfile}
-              buttonProps={{ size: "large" }}
-              disabled={!!ccsConfig?.ccsStatus}
-            />
-          </Paper>
-          <Stack sx={{ flex: 1 }}>
-            {activeIndex.subscribers === false ? (
-              <EmptyPage
-                title="No Subscribers Added Yet !!"
-                subTitle="You haven’t assigned any subscribers to this profile yet. Add subscribers from the list to begin applying this profile’s rules."
-                btnText="Choose subscribers"
-                onClickHandle={handleAddSubscriber}
-              />
-            ) : (
-              <Typography>Subscribers Found</Typography>
-            )}
-          </Stack>
-        </Box>
-      </Main>
-      <CommonModal
-        open={openAddSubscriber}
-        handleClose={handleCloseModal}
-        slotProps={{
-          paper: {
-            sx: {
-              width: "451px",
-              minHeight: "570px",
-            },
-          },
-        }}
-      >
-        <Stack
-          flex={1}
-          sx={{ paddingY: 1.5, paddingX: 2, height: "100%" }}
-          gap={1.5}
-        >
-          <Stack
-            direction={"row"}
-            sx={{
-              alignItems: "center",
-              position: "relative",
-              paddingY: 1,
-            }}
-          >
-            <Typography variant="h1" sx={{ fontSize: "16px", fontWeight: 600 }}>
-              Select Subscribers
-            </Typography>
-            <IconButton
+            <Divider />
+            <Box
               sx={{
-                position: "absolute",
-                right: 0,
+                position: "relative",
+                display: "flex",
+                height: "100%",
+                flexDirection: "column",
+                overflowY: "auto",
               }}
-              onClick={handleCloseModal}
             >
-              <SvgComponent icon="close" style={{ fill: "currentcolor" }} />
-            </IconButton>
-          </Stack>
-          <Stack
-            flex={1}
+              <Box
+                sx={{
+                  flex: 1,
+                  display: "flex",
+                  gap: "8px",
+                  flexDirection: "column",
+                  overflowY: "auto",
+                  padding: "8px",
+                  alignItems: "center",
+                  width: "100%",
+                }}
+              >
+                <Paper
+                  sx={{
+                    width: "100%",
+                    padding: "4px 8px",
+                    borderRadius: "8px",
+                  }}
+                >
+                  <SearchInputs
+                    value={searchAppGroup}
+                    handleSearch={(e: any) => setSearchAppGroup(e.target.value)}
+                    placeholder="Search AppGroups"
+                    colorBlue
+                    onClear={() => setSearchAppGroup("")}
+                  />
+                </Paper>
+                <TransitionGroup
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "8px",
+                    alignItems: "center",
+                    width: "100%",
+                    flex: 1,
+                    overflowY: "auto",
+                  }}
+                >
+                  {memoizedAppGroups.length === 0 && !isLoading && (
+                    <Typography
+                      sx={{
+                        width: "100%",
+                        textAlign: "center",
+                        padding: "6px",
+                      }}
+                    >
+                      No results found
+                    </Typography>
+                  )}
+                  {filteredAppGroups &&
+                    filteredAppGroups.map((item, index) => (
+                      <Fade key={index} in={true}>
+                        <Paper
+                          sx={{
+                            width: "100%",
+                            cursor: "pointer",
+                            borderRadius: "8px",
+                            padding: "12px",
+                            display: "flex",
+                            flexDirection: "column",
+                            boxShadow:
+                              activeIndex.name === item.name
+                                ? theme.customShadows.md
+                                : theme.customShadows.sm,
+                            backgroundColor:
+                              activeIndex.name === item.name
+                                ? "initial"
+                                : theme.palette.action.selected,
+                            border: "1.5px solid",
+                            borderColor:
+                              activeIndex.name === item.name
+                                ? "primary.main"
+                                : "transparent",
+                            transition: "all 200ms ease-in",
+                            position: "relative",
+                          }}
+                          onClick={() => handleSetTab(item, item.id)}
+                        >
+                          <Box
+                            sx={{
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "space-between",
+                              gap: "8px",
+                            }}
+                          >
+                            <Box
+                              sx={{
+                                flex: 1,
+                                display: "flex",
+                                alignItems: "center",
+                                gap: "4px",
+                                alignItem: "center",
+                                color: "primary.main",
+                              }}
+                            >
+                              <SvgComponent
+                                icon={
+                                  "urlFile"
+                                }
+                                style={{
+                                  fill:
+                                    "currentcolor",
+                                }}
+                              />
+                              <Typography
+                                variant="h1"
+                                sx={{
+                                  flex: 1,
+                                  textTransform: "capitalize",
+                                  fontSize: "15px",
+                                  fontWeight: 600,
+                                  color: "text.secondary",
+                                }}
+                              >
+                                {item.name}
+                              </Typography>
+                            </Box>
+                          </Box>
+                          <Divider
+                            sx={{ marginTop: "6px", marginBottom: "8px" }}
+                          />
+                          <Box
+                            sx={{
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "space-between",
+                            }}
+                          >
+                            <Typography
+                              sx={{
+                                fontSize: "14px",
+                                fontWeight: 500,
+                                maxWidth: "172px",
+                                overflow: "hidden",
+                                color: "text.secondary",
+                              }}
+                            >
+                              Subscribers Attached
+                            </Typography>
+
+                            <Typography
+                              variant={"h1"}
+                              sx={{
+                                fontSize: "13px",
+                                fontWeight: 500,
+                                textOverflow: "ellipsis",
+                                maxWidth: "120px",
+                                overflow: "auto",
+                                minWidth: "88px",
+                                textAlign: "left",
+                                textDecoration:
+                                  item.subscriberAttached > 0
+                                    ? "underline"
+                                    : "none",
+                                color:
+                                  item.subscriberAttached > 0
+                                    ? theme.palette.primary.light
+                                    : "text.secondary",
+                              }}
+                            >
+                              {item.subscriberAttached > 0
+                                ? item.subscriberAttached + " Subscribers"
+                                : "---"}
+                            </Typography>
+                          </Box>
+                          <Divider
+                            sx={{ marginTop: "6px", marginBottom: "8px" }}
+                          />
+                          <Box
+                            sx={{
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "space-between",
+                            }}
+                          >
+                            <Typography
+                              sx={{
+                                fontSize: "14px",
+                                fontWeight: 500,
+                                color: "text.secondary",
+                              }}
+                            >
+                              Last Updated At
+                            </Typography>
+                            <Typography
+                              variant="body2"
+                              sx={{
+                                maxWidth: "88px",
+                                color: "text.secondary",
+                                fontWeight: 500,
+                              }}
+                            >
+                              {getFormattedDate(item.updatedAt)}
+                            </Typography>
+                          </Box>
+                        </Paper>
+                      </Fade>
+                    ))}
+                </TransitionGroup>
+              </Box>
+            </Box>
+          </Box>
+        </Drawer>
+        <Main open={innerDrawerOpen}>
+          <Box
             sx={{
-              padding: "8px",
+              flex: 1,
+              height: "100%",
+              width: "100%",
               backgroundColor: "background.contentBgColor",
+              display: "flex",
+              flexDirection: "column",
+              overflowX: "auto",
+              // gap: "6px",
             }}
           >
+            <Paper
+              sx={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                padding: "10px 14px",
+                borderRadius: 0,
+                boxShadow: theme.customShadows.sm,
+              }}
+            >
+              <Box>
+                <Box
+                  sx={{ display: "flex", alignItems: "center", gap: "12px" }}
+                >
+                  <Tooltip title={innerDrawerOpen ? "close" : "open"}>
+                    <IconButton aria-label="open drawer" onClick={toggelDrawer}>
+                      {innerDrawerOpen ? (
+                        <SvgComponent
+                          icon="leftPanelClose"
+                          style={{ fill: "currentcolor" }}
+                        />
+                      ) : (
+                        <SvgComponent
+                          icon="leftPanelOpen"
+                          style={{ fill: "currentcolor" }}
+                        />
+                      )}
+                    </IconButton>
+                  </Tooltip>
+                  <Typography
+                    variant={"h5"}
+                    sx={{
+                      fontWeight: 600,
+                      fontFamily: "Montserrat",
+                      fontSize: "20px",
+                      textTransform: "capitalize",
+                    }}
+                  >
+                    {activeIndex.name || "No AppGroup"}
+                  </Typography>
+                </Box>
+              </Box>
+              {activeIndex.hasSubscribers && (
+                <HeaderBtn
+                  title="Edit"
+                  handleOnclick={() => { handleOpenEditModal(activeIndex.index) }}
+                  buttonProps={{ size: "large" }}
+                  disabled={!!gmsConfig?.ccsStatus}
+                />
+              )}
+            </Paper>
+
             <Box
               sx={{
                 flex: 1,
-                padding: "4px",
-                borderRadius: "0px 0px 8px 8px",
-                backgroundColor: "background.bgColor",
+                padding: "6px",
                 display: "flex",
                 flexDirection: "column",
-                border: `3px solid ${theme.palette.background.paper}`,
+                gap: "6px",
               }}
             >
               <Paper
                 sx={{
-                  boxShadow: theme.customShadows.sm,
-                  borderRadius: "4px",
-                  padding: "4px",
-                  paddingX:2
+                  padding: "4px 12px",
+                  borderRadius: "8px",
+                  boxShadow: theme.customShadows.md,
                 }}
               >
-                <Stack direction={"row"} gap={1} alignItems="center">
-                  <Box>
-                    <CustomFormControlLabel
-                      label="Select All"
-                      controlProps={{
-                        onChange: handleSelectAll,
-                        checked: selectAll,
-                        indeterminate: indeterminate,
-                      }}
-                    />
-                  </Box>
-                  <Box sx={{ flex: 1 }}>
-                    <SearchInputs
-                      placeholder="Search Subscribers"
-                      value={searchSubscriber}
-                      handleSearch={(e: any) => {
-                        setSearchSubscriber(e.target.value);
-                        debounceText(e.target.value, setSearchSubscriber);
-                      }}
-                      onClear={() => setSearchSubscriber("")}
-                    />
-                  </Box>
-                </Stack>
+                <SearchInputs
+                  placeholder="Search Subscribers"
+                  value={searchQuery}
+                  handleSearch={(e: React.ChangeEvent<HTMLInputElement>) =>
+                    handleSearch(e.target.value)
+                  }
+                  colorBlue
+                  onClear={() => handleSearch('')}
+                />
               </Paper>
-              <Stack flex={1} height="100%">
-                <List
-                  sx={{ flex: 1, display: "flex", flexDirection: "column" }}
-                >
-                  <Virtuoso
-                    style={{ flex: 1 }}
-                    data={subscribers}
-                    itemContent={(index, subscriber) => {
-                      const labelId = `checkbox-list-label-${subscriber.id}`;
-                      return (
-                        <ListItem key={index} dense sx={{
-                            backgroundColor: "background.paper",
-                            boxShadow: theme.customShadows.sm,
-                            borderRadius: "8px",
-                            paddingX:0,
-                        }}>
-                          <ListItemButton
-                            role={undefined}
-                            onClick={() => handleCheckboxChange(subscriber)}
-                          >
-                            <ListItemIcon sx={{
-                                minWidth:'auto'
-                            }}>
-                              <Checkbox
-                                edge="start"
-                                tabIndex={-1}
-                                checked={selectedSubscribers.includes(
-                                  subscriber
-                                )}
-                                onChange={() =>
-                                  handleCheckboxChange(subscriber)
-                                }
-                                slotProps={{
-                                  input: {
-                                    "aria-labelledby": labelId,
-                                  },
-                                }}
-                              />
-                            </ListItemIcon>
-                            <ListItemText primary={subscriber.subscriberId} />
-                          </ListItemButton>
-                        </ListItem>
-                      );
-                    }}
-                    endReached={() => {
-                      if (hasSelectedSubscribersNextPage && !isFetchingNextPage) {
-                        fetchNextPage();
-                      }
-                    }}
-                    components={{
-                    Footer: () =>
-                      hasSelectedSubscribersNextPage ? (
-                        <Box
-                          sx={{
-                            height: 50,
-                            width: "100%",
-                            display: "flex",
-                            justifyContent: "center",
-                            alignItems: "center",
-                          }}
-                        >
-                          <CircularProgress size={22} />
-                        </Box>
-                      ) : null,
-                  }}
-                  />
-                </List>
-              </Stack>
+              <Box
+                sx={{
+                  flex: 1,
+                  border: `5px solid ${theme.palette.background.paper}`,
+                  borderRadius: "8px",
+                }}
+              >
+                <SubscriberTable
+                  Id={activeIndex.index}
+                  setOpenCreateModal={setEditModalOpen}
+                  onEditClick={handleOpenEditModal}
+                  subscribers={subscribersData?.data?.subscribers || []}
+                  totalCount={subscribersData?.data?.length || 0}
+                  loading={isLoadingSubscribers}
+                  error={subscribersError}
+                  page={page}
+                  pageSize={pageSize}
+                  onPageChange={handlePageChange}
+                  onPageSizeChange={handlePageSizeChange}
+                />
+              </Box>
             </Box>
-          </Stack>
-        </Stack>
-      </CommonModal>
-    </Box>
+          </Box>
+        </Main>
+      </Box>
+      {currentAppGroupId !== null && (
+        <SubscriberSelectionModal
+          open={editModalOpen}
+          onClose={() => setEditModalOpen(false)}
+          appGroupId={currentAppGroupId}
+          onSave={handleSaveSubscribers}
+          loading={isSaving}
+        />
+      )}
+    </Fragment>
   );
 };
 

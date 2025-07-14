@@ -23,12 +23,19 @@
 // }
 import { colors } from "@mui/material";
 import { alpha, createTheme } from "@mui/material/styles";
+import type { PaletteColorOptions } from "@mui/material/styles";
 
 declare module "@mui/material/styles" {
   interface TypeBackground {
     bgColor: string;
     contentBgColor: string;
     voilet?: string;
+  }
+  interface Palette{
+    tertiary:PaletteColorOptions;
+  }
+  interface PaletteOptions{
+    tertiary?:PaletteColorOptions;
   }
 
   // Extend the Theme interface to include customShadows
@@ -57,6 +64,11 @@ declare module "@mui/material/styles" {
     };
   }
 }
+declare module "@mui/material/Button" {
+  interface ButtonPropsColorOverrides {
+    tertiary: true;
+  }
+}
 const blueColor = "#00687A";
 export const defaultLightTheme = createTheme({
   palette: {
@@ -70,6 +82,10 @@ export const defaultLightTheme = createTheme({
     },
     secondary: {
       main: "#F57C00",
+    },
+    tertiary: {
+      main: "#2196f3",
+      contrastText: "#ffffff", // White text for better contrast on the blue background
     },
     background: {
       bgColor: "#F8F8F8",

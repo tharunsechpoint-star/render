@@ -2,6 +2,7 @@ export interface GetAllPayload {
   chunkSize: number;
   page: number;
   searchQuery?: string;
+  type?:"allow" | "deny";
 }
 
 export interface AppGroupResponse {
@@ -18,7 +19,7 @@ export interface AppGroup {
 }
 
 export interface SaveAppGroupPayload {
-  allowedDeny: "allowed" | "deny";
+  type: "allow" | "deny";
   appGroupIds: number[];
   selectAll: boolean;
 }

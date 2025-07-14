@@ -1,4 +1,5 @@
 import { formatInTimeZone } from "date-fns-tz";
+import { debounce } from "lodash";
 
 export const byteToUnitConverter = (sizeBytes: number) => {
   const units = ["B", "KB", "MB", "GB", "TB", "PB"];
@@ -298,3 +299,10 @@ export const getFormattedDate = (date: string) => {
     );
     return zonedDate;
   };
+  
+  export const debouncedState = debounce(
+    async (name: string, checkFn: (name: string) => void) => {
+      checkFn(name);
+    },
+    500
+  );
