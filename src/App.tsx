@@ -54,10 +54,16 @@ const SubscriberProfile = lazy(() =>
   import("./pages/subscriberProfile/SubscriberProfile")
 );
 const SubscriberAppGroup = lazy(() =>
-  import("./pages/subscriberAppgroup/SubscriberAppGroup")
+  import("./pages/subscriberAppGroup/SubscriberAppGroup")
 );
 const SubscriberAppGroupRateLimit = lazy(() =>
   import("./pages/subscriberAppGroupRateLimit/SubscriberAppGroupRateLimit")
+);
+const AppGroupRateLimit = lazy(() =>
+  import("./pages/appGroupRateLimit/AppGroupRateLimit")
+);
+const SubscriberRateLimit = lazy(() =>
+  import("./pages/subscriberRateLimit/SubscriberRateLimit")
 );
 
 // Wrapper component for lazy loaded routes
@@ -125,13 +131,22 @@ const router = createBrowserRouter([
               { path: "edit", element: <LazyWrapper Component={Profile} /> },
             ],
           },
+
           {
             path: "url-policies",
             element: <LazyWrapper Component={UrlPolicies} />,
           },
           {
-            path: "app-group-access-policies",
+            path: "app-group-policies",
             element: <LazyWrapper Component={AppGroupPolicies} />,
+          },
+          {
+            path: "app-group-rate-limiting",
+            element: <LazyWrapper Component={AppGroupRateLimit} />,
+          },
+          {
+            path: "app-group-rate-limiting/:id",
+            element: <LazyWrapper Component={AppGroupRateLimit} />,
           },
           {
             path: "subscriber-profile",
@@ -140,6 +155,10 @@ const router = createBrowserRouter([
           {
             path: "subscriber-app-group",
             element: <LazyWrapper Component={SubscriberAppGroup} />,
+          },
+          {
+            path: "subscriber-rate-limit",
+            element: <LazyWrapper Component={SubscriberRateLimit} />,
           },
           {
             path: "subscriber-app-group-rate-limit",

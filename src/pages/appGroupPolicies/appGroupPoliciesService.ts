@@ -8,45 +8,28 @@ import type {
   AppGroup,
 } from "./appGroupPoliciesInterface";
 
-const Base_URL = SERVICE_URL.BASE_URL + "/app-group-allowed-deny";
+const Base_URL = SERVICE_URL.BASE_URL + "/app-group-policy";
 
 export const getAllAppGroupPolicies = async (
   payload: GetAllPayload
 ): Promise<AppGroup> => {
-  const url =
+  let url =
     Base_URL +
-    `/data?chunkSize=${payload.chunkSize}&initialOffset=${payload.page}&searchParam=${payload.searchQuery}`;
+    `/appGroups?size=${payload.chunkSize}&offset=${payload.page}&searchParam=${payload.searchQuery}`;
+  if(payload.type){
+    url += `&type=${payload.type}`;
+  }
   const method = HttpMethod.GET;
   return makeApiCall(url, method, payload);
 };
 
-export const saveAppGroupPolicies = async (payload: SaveAppGroupPayload) => {
+export const saveAppGroupPolicies = async (payload: SaveAppGroupPayload):Promise<{message:string}> => {
   const url = Base_URL;
   const method = HttpMethod.POST;
   return makeApiCall(url, method, payload);
 };
-export const deleteAppGroupPolicies = async (payload: SaveAppGroupPayload) => {
+export const deleteAppGroupPolicies = async (payload: {appGroupIds:number[]}):Promise<{message:string}> => {
   const url = Base_URL;
   const method = HttpMethod.DELETE;
-  return makeApiCall(url, method, payload);
-};
-
-export const selectedAllowAppGroupFiles = (
-  payload: GetAllPayload
-): Promise<SelectedAppGroupResponse> => {
-  const url =
-    Base_URL +
-    `/allowed/data?chunkSize=${payload.chunkSize}&initialOffset=${payload.page}&searchParam=${payload.searchQuery}`;
-  const method = HttpMethod.GET;
-  return makeApiCall(url, method, payload);
-};
-
-export const selectedDenyAppGroupFiles = (
-  payload: GetAllPayload
-): Promise<SelectedAppGroupResponse> => {
-  const url =
-    Base_URL +
-    `/deny/data?chunkSize=${payload.chunkSize}&initialOffset=${payload.page}&searchParam=${payload.searchQuery}`;
-  const method = HttpMethod.GET;
   return makeApiCall(url, method, payload);
 };

@@ -1,15 +1,74 @@
 import { SERVICE_URL } from "../../environment/api.enum";
 import { makeApiCall } from "../../services/backendCommunicationService";
 import { HttpMethod } from "../../utils/constants";
-import type { SubscribersPayload, SubscrberApiResponse } from "./subscriberAppgroupInterface";
+import type {
+  PaginationParams,
+  AppGroupListResponse,
+  SubscriberListResponse,
+  AppGroupResponse,
+  UpdateAppGroupPayload
+} from "./subscriberAppGroupInterface";
 
-const BaseUrl = SERVICE_URL.BASE_URL + "/subscriber";
+const BASE_URL = SERVICE_URL.BASE_URL + "/subscriber/block";
+  
+/**
+ * Fetches a paginated list of app groups
+ */
+export const getAllAppGroups = async (
+  params: PaginationParams
+): Promise<AppGroupResponse<AppGroupListResponse>> => {
+  const { chunkSize, initialOffset, searchParam = '' } = params;
+  let url = `${BASE_URL}/data?chunkSize=${chunkSize}&initialOffset=${initialOffset}`;
 
-export const getSubscribers = (
-  payload: SubscribersPayload
-): Promise<SubscrberApiResponse> => {
-  const url = `${BaseUrl}/data?chunkSize=${payload.chunkSize}&initialOffset=${payload.initialOffset}&searchParam=${payload.searchParam}`;
-  const mockUrl = `https://b81a540a-5aff-40d7-9a6f-72c33dcffc4a.mock.pstmn.io/subscribers/data?chunkSize=${payload.chunkSize}&initialOffset=${payload.initialOffset}&searchParam=${payload.searchParam}`;
-  const method = HttpMethod.GET;
-  return makeApiCall(mockUrl, method);
+  if (searchParam) {
+    url += `&searchParam=${encodeURIComponent(searchParam)}`;
+  }
+
+  return makeApiCall<AppGroupResponse<AppGroupListResponse>>(url, HttpMethod.GET);
 };
+
+/**
+ * Fetches subscribers for a specific app group
+ */
+export const getAppGroupSubscribers = async (
+  appGroupId: number,
+  params: Omit<PaginationParams, 'appGroupId'>
+): Promise<AppGroupResponse<SubscriberListResponse>> => {
+  const { chunkSize, initialOffset, searchParam = '' } = params;
+  let url = `${BASE_URL}/subscriber?appGroupId=${appGroupId}&chunkSize=${chunkSize}&initialOffset=${initialOffset}`;
+
+  if (searchParam) {
+    url += `&searchParam=${encodeURIComponent(searchParam)}`;
+  }
+
+  return makeApiCall<AppGroupResponse<SubscriberListResponse>>(url, HttpMethod.GET);
+};
+
+/**
+ * Fetches all subscribers with their association status for an app group
+ */
+export const getAppGroupSubscribersWithStatus = async (
+  appGroupId: number,
+  params: Omit<PaginationParams, 'appGroupId'>
+): Promise<AppGroupResponse<SubscriberListResponse>> => {
+  const { chunkSize, initialOffset, searchParam = '' } = params;
+  let url = `${BASE_URL}?appGroupId=${appGroupId}&chunkSize=${chunkSize}&initialOffset=${initialOffset}`;
+
+  if (searchParam) {
+    url += `&searchParam=${encodeURIComponent(searchParam)}`;
+  }
+
+  return makeApiCall<AppGroupResponse<SubscriberListResponse>>(url, HttpMethod.GET);
+};
+
+/**
+ * Updates subscriber associations for an app group
+ */
+export const updateAppGroupSubscribers = async (
+  appGroupId: number,
+  payload: UpdateAppGroupPayload
+): Promise<{ message: string }> => {
+  const url = `${BASE_URL}/subscriber-block?appGroupId=${appGroupId}`;
+  return makeApiCall<{ message: string }>(url, HttpMethod.PUT, payload);
+};
+

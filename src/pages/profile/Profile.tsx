@@ -244,6 +244,7 @@ const Profile: React.FC = () => {
       });
     },
     onError: (err: any) => {
+      console.log(err)
       showToast(
         err.response.data.message.error || "something went wrong",
         "error"

@@ -97,7 +97,7 @@ export interface HeaderBtnProp {
   disabled?: boolean;
   icon?: IconName;
   bgcolor?: any;
-  color?: any;
+  color?: ButtonProps["color"];
   // handleOnclick?: () => void;
   btnType?: "button" | "submit" | "reset";
   handleOnclick?: (e: React.MouseEvent<HTMLButtonElement, MouseEvent>) => void;

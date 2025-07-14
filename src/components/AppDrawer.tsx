@@ -25,6 +25,7 @@ type Props = {
   biggerWidth?: boolean;
   mediumWidth?: boolean;
   smallerWidth?: boolean;
+  customWidth?: string;
   enableSecondBtn?: boolean;
   actionDefaultTitle?: string;
   secondBtnLabel?: string;
@@ -66,6 +67,7 @@ const AppDrawer = ({
   biggerWidth,
   mediumWidth,
   smallerWidth,
+  customWidth,
   enableSecondBtn = false,
   actionDefaultTitle,
   icon1,
@@ -99,9 +101,11 @@ const AppDrawer = ({
             ? " 76.5vw"
             : biggerWidth && belowXl
             ? "calc(100% - 115px)"
-            : mediumWidth ? "580px"
+            : mediumWidth ? "620px"
             : smallerWidth
             ? "350px"
+            : customWidth
+            ? customWidth
             : "50vw",
           display: "flex",
           flexDirection: "column",
@@ -140,6 +144,7 @@ const AppDrawer = ({
             display: "flex",
             alignItems: "center",
             gap: "10px",
+            width:'100%',
           }}
         >
           <IconButton
@@ -163,6 +168,7 @@ const AppDrawer = ({
                 borderRadius: "8px",
                 backgroundColor: "background.bgColor",
                 color: "text.secondary",
+                maxWidth:'calc(100% - (152px + 16px))',
               }}
             >
               <Typography
@@ -175,6 +181,10 @@ const AppDrawer = ({
                   fontSize: "20px",
                   fontWeight: "600",
                   lineHeight: "26px",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                  width:'fit-content'
                 }}
               >
                 {title}
