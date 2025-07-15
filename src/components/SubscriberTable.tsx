@@ -1,13 +1,12 @@
-// SubscriberTable.tsx
-import { useState } from 'react';
-import CommonDataGridTable from './CommonDataGridTable';
-import type { GridColDef, GridPaginationModel } from '@mui/x-data-grid';
-import { Alert } from '@mui/material';
-import EmptyPage from './EmptyPage';
-import type { Subscriber } from '../pages/subscriberRateLimit/subscriberRateLimitInterface';
+import { useState, useEffect } from "react";
+import CommonDataGridTable from "./CommonDataGridTable";
+import type { GridColDef } from "@mui/x-data-grid";
+import { Alert } from "@mui/material";
+import EmptyPage from "./EmptyPage";
+import type { Subscriber } from "../pages/subscriberRateLimit/subscriberRateLimitInterface";
 
 interface SubscriberTableProps {
-Id  : number;
+  Id: number;
   searchQuery?: string;
   setOpenCreateModal: (open: boolean) => void;
   onEditClick?: (planId: number) => void;
@@ -38,51 +37,61 @@ const SubscriberTable = ({
   onPageChange,
   onPageSizeChange,
 }: SubscriberTableProps) => {
-  const [paginationModel, setPaginationModel] = useState<GridPaginationModel>({
-    page,
-    pageSize,
-  });
+  // Remove local pagination state - use props directly
+  const handlePageChange = (
+    event: React.MouseEvent<HTMLButtonElement> | null,
+    newPage: number
+  ) => {
+    onPageChange(newPage);
+  };
 
-  const handlePaginationModelChange = (newPaginationModel: GridPaginationModel) => {
-    setPaginationModel(newPaginationModel);
-    if (newPaginationModel.page !== page) {
-      onPageChange(newPaginationModel.page);
-    }
-    if (newPaginationModel.pageSize !== pageSize) {
-      onPageSizeChange(newPaginationModel.pageSize);
-      onPageChange(0); // Reset to first page when changing page size
-    }
+  const handlePageSizeChange = (
+    event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
+  ) => {
+    const newPageSize = parseInt(event.target.value, 10);
+    onPageSizeChange(newPageSize);
   };
 
   const columns: GridColDef<SubscriberRow>[] = [
     {
-      field: 'id',
-      headerName: 'Subscriber ID',
+      field: "id",
+      headerName: "Subscriber ID",
       flex: 1,
       minWidth: 200,
     },
     {
-      field: 'subscriberId',
-      headerName: 'Subscriber Name',
+      field: "subscriberId",
+      headerName: "Subscriber Name",
       flex: 1,
       minWidth: 200,
     },
   ];
 
   if (error) {
-    return <Alert severity="error">{error.message || 'Failed to load subscribers'}</Alert>;
+    return (
+      <Alert severity="error">
+        {error.message || "Failed to load subscribers"}
+      </Alert>
+    );
   }
+
+  // Create pagination props for CommonDataGridTable
+  const tablePaginationProps = {
+    count: totalCount,
+    page: page,
+    rowsPerPage: pageSize,
+    onPageChange: handlePageChange,
+    onRowsPerPageChange: handlePageSizeChange,
+    rowsPerPageOptions: [10, 25, 50],
+  };
 
   return (
     <CommonDataGridTable<SubscriberRow>
       columns={columns}
       rows={subscribers}
       loading={loading}
-      paginationModel={paginationModel}
-      onPaginationModelChange={handlePaginationModelChange}
-      rowCount={totalCount}
-      pageSizeOptions={[10, 25, 50]}
-      paginationMode="server"
+      tablePaginationProps={tablePaginationProps}
+      showPagination={true}
       disableRowSelectionOnClick
       slots={{
         noRowsOverlay: () => (

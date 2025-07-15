@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect, useMemo } from 'react';
+import React, { useState, useCallback, useEffect, useMemo } from "react";
 import {
   Dialog,
   DialogContent,
@@ -17,23 +17,26 @@ import {
   Stack,
   IconButton,
   useTheme,
-} from '@mui/material';
-import { useInfiniteQuery } from '@tanstack/react-query';
-import { getAllSubscribersWithStatus } from '../pages/subscriberRateLimit/subscriberRateLimitService';
-import { getProfileSubscribersWithStatus } from '../pages/subscriberProfile/subscriberProfileService';
-import { useVirtualizer } from '@tanstack/react-virtual';
+} from "@mui/material";
+import { useInfiniteQuery } from "@tanstack/react-query";
+import { getAllSubscribersWithStatus } from "../pages/subscriberRateLimit/subscriberRateLimitService";
+import { getProfileSubscribersWithStatus } from "../pages/subscriberProfile/subscriberProfileService";
+import { useVirtualizer } from "@tanstack/react-virtual";
 
-import type { Subscriber as ProfileSubscriber } from '../pages/subscriberProfile/subscriberProfileInterface';
-import type { Subscriber as RateLimitSubscriber, UpdateSubscriberPlanPayload } from '../pages/subscriberRateLimit/subscriberRateLimitInterface';
+import type { Subscriber as ProfileSubscriber } from "../pages/subscriberProfile/subscriberProfileInterface";
+import type {
+  Subscriber as RateLimitSubscriber,
+  UpdateSubscriberPlanPayload,
+} from "../pages/subscriberRateLimit/subscriberRateLimitInterface";
 
 type Subscriber = ProfileSubscriber | RateLimitSubscriber;
-import CommonModal from './modal/CommonModal';
-import SvgComponent from './SvgComponent';
-import CustomFormControlLabel from './CustomFormControlLabel';
-import SearchInputs from './SearchInputs';
-import { getAppGroupSubscribersWithStatus } from '../pages/subscriberAppGroup/subscriberAppGroupService';
-import { useToast } from './snackBar/SnackBarComponent';
-import axios from 'axios';
+import CommonModal from "./modal/CommonModal";
+import SvgComponent from "./SvgComponent";
+import CustomFormControlLabel from "./CustomFormControlLabel";
+import SearchInputs from "./SearchInputs";
+import { getAppGroupSubscribersWithStatus } from "../pages/subscriberAppGroup/subscriberAppGroupService";
+import { useToast } from "./snackBar/SnackBarComponent";
+import axios from "axios";
 
 // Add debounce hook
 const useDebounce = (value: string, delay: number) => {
@@ -70,15 +73,20 @@ const SubscriberSelectionModal: React.FC<SubscriberSelectionModalProps> = ({
   onSave,
   loading = false,
 }) => {
-  const [addedSubscribers, setAddedSubscribers] = useState<Set<number>>(new Set());
-  const [removedSubscribers, setRemovedSubscribers] = useState<Set<number>>(new Set());
-  const [searchTerm, setSearchTerm] = useState('');
-  const [selectAllMode, setSelectAllMode] = useState<'none' | 'all' | 'removeAll'>('none'); // Track select all state
+  const [addedSubscribers, setAddedSubscribers] = useState<Set<number>>(
+    new Set()
+  );
+  const [removedSubscribers, setRemovedSubscribers] = useState<Set<number>>(
+    new Set()
+  );
+  const [searchTerm, setSearchTerm] = useState("");
+  const [selectAllMode, setSelectAllMode] = useState<
+    "none" | "all" | "removeAll"
+  >("none"); // Track select all state
   const parentRef = React.useRef<HTMLDivElement>(null);
   const [isInitialLoad, setIsInitialLoad] = useState(true);
   const theme = useTheme();
   const { showToast } = useToast();
-
 
   // Debounce search term to prevent rapid API calls
   const debouncedSearchTerm = useDebounce(searchTerm, 300);
@@ -88,8 +96,8 @@ const SubscriberSelectionModal: React.FC<SubscriberSelectionModalProps> = ({
     if (open) {
       setAddedSubscribers(new Set());
       setRemovedSubscribers(new Set());
-      setSearchTerm('');
-      setSelectAllMode('none');
+      setSearchTerm("");
+      setSelectAllMode("none");
       setIsInitialLoad(true);
     }
   }, [open]);
@@ -103,7 +111,13 @@ const SubscriberSelectionModal: React.FC<SubscriberSelectionModalProps> = ({
     hasNextPage,
     isFetchingNextPage,
   } = useInfiniteQuery({
-    queryKey: ['subscribersWithStatus', planPolicyId, profileId, appGroupId, debouncedSearchTerm],
+    queryKey: [
+      "subscribersWithStatus",
+      planPolicyId,
+      profileId,
+      appGroupId,
+      debouncedSearchTerm,
+    ],
     queryFn: async ({ pageParam = 0 }) => {
       let response;
       if (profileId) {
@@ -117,8 +131,8 @@ const SubscriberSelectionModal: React.FC<SubscriberSelectionModalProps> = ({
             subscribers: result.data.subscribers || [],
             length: result.data.length || 0,
             totalPages: result.data.totalPages || 1,
-            currentPage: result.data.currentPage || 1
-          }
+            currentPage: result.data.currentPage || 1,
+          },
         };
       } else if (planPolicyId) {
         response = await getAllSubscribersWithStatus(planPolicyId, {
@@ -126,44 +140,48 @@ const SubscriberSelectionModal: React.FC<SubscriberSelectionModalProps> = ({
           initialOffset: pageParam * 20,
           searchParam: debouncedSearchTerm,
         });
-      }
-      else if (appGroupId) {
+      } else if (appGroupId) {
         response = await getAppGroupSubscribersWithStatus(appGroupId, {
           chunkSize: 20,
           initialOffset: pageParam * 20,
           searchParam: debouncedSearchTerm,
         });
-      }
-      else {
-        throw new Error('Either profileId or planPolicyId or appGroupId must be provided');
+      } else {
+        throw new Error(
+          "Either profileId or planPolicyId or appGroupId must be provided"
+        );
       }
       return response.data;
     },
     initialPageParam: 0,
     getNextPageParam: (lastPage, allPages) => {
-      const totalFetched = allPages.reduce((acc, page) => acc + (page?.subscribers?.length || 0), 0);
+      const totalFetched = allPages.reduce(
+        (acc, page) => acc + (page?.subscribers?.length || 0),
+        0
+      );
       return totalFetched < lastPage.length ? allPages.length : undefined;
     },
     enabled: open && (!!profileId || !!planPolicyId || !!appGroupId),
-    staleTime: 30000, // Add stale time to prevent unnecessary refetches
+    staleTime: 0, // Add stale time to prevent unnecessary refetches
   });
 
   useEffect(() => {
     if (isError) {
       let errorMessage = "An error occurred";
-      
+
       if (axios.isAxiosError(error)) {
-        errorMessage = error.response?.data?.message || error.message || errorMessage;
+        errorMessage =
+          error.response?.data?.message || error.message || errorMessage;
       } else if (error instanceof Error) {
         errorMessage = error.message;
       }
-      
+
       showToast(errorMessage, "error", 3000);
     }
-    }, [isError]);
+  }, [isError]);
 
   const allSubscribers = useMemo<Subscriber[]>(
-    () => data?.pages.flatMap(page => page?.subscribers || []) || [],
+    () => data?.pages.flatMap((page) => page?.subscribers || []) || [],
     [data]
   );
 
@@ -181,96 +199,137 @@ const SubscriberSelectionModal: React.FC<SubscriberSelectionModalProps> = ({
 
     const virtualItems = virtualizer.getVirtualItems();
     const lastItem = virtualItems[virtualItems.length - 1];
-    
-    if (lastItem && lastItem.index >= allSubscribers.length - 3) { // Trigger earlier
+
+    if (lastItem && lastItem.index >= allSubscribers.length - 3) {
+      // Trigger earlier
       fetchNextPage();
     }
-  }, [virtualizer.getVirtualItems(), hasNextPage, fetchNextPage, isFetchingNextPage, allSubscribers.length]);
+  }, [
+    virtualizer.getVirtualItems(),
+    hasNextPage,
+    fetchNextPage,
+    isFetchingNextPage,
+    allSubscribers.length,
+  ]);
 
   useEffect(() => {
     if (allSubscribers.length > 0 && isInitialLoad) {
       // Reset states when data loads
       setAddedSubscribers(new Set());
       setRemovedSubscribers(new Set());
-      setSelectAllMode('none');
+      setSelectAllMode("none");
       setIsInitialLoad(false);
     }
   }, [allSubscribers, isInitialLoad]);
 
-  const handleToggle = useCallback((subscriberId: string, isAttached: boolean | undefined) => {
-    const id = Number(subscriberId);
-    const wasInitiallyAttached = Boolean(isAttached);
-    
-    // If we're in select all mode, switch to individual selection mode
-    if (selectAllMode !== 'none') {
-      setSelectAllMode('none');
-      // Reset to current state based on select all mode
-      if (selectAllMode === 'all') {
-        // All were selected, now unselect this one
-        if (wasInitiallyAttached) {
-          setRemovedSubscribers(new Set([id]));
-          setAddedSubscribers(new Set(allSubscribers.filter(sub => !Boolean(sub.isAttached)).map(sub => Number(sub.id))));
-        } else {
-          setAddedSubscribers(new Set(allSubscribers.filter(sub => !Boolean(sub.isAttached) && Number(sub.id) !== id).map(sub => Number(sub.id))));
-          setRemovedSubscribers(new Set());
+  const handleToggle = useCallback(
+    (subscriberId: string, isAttached: boolean | undefined) => {
+      const id = Number(subscriberId);
+      const wasInitiallyAttached = Boolean(isAttached);
+
+      // If we're in select all mode, switch to individual selection mode
+      if (selectAllMode !== "none") {
+        setSelectAllMode("none");
+        // Reset to current state based on select all mode
+        if (selectAllMode === "all") {
+          // All were selected, now unselect this one
+          if (wasInitiallyAttached) {
+            setRemovedSubscribers(new Set([id]));
+            setAddedSubscribers(
+              new Set(
+                allSubscribers
+                  .filter((sub) => !Boolean(sub.isAttached))
+                  .map((sub) => Number(sub.id))
+              )
+            );
+          } else {
+            setAddedSubscribers(
+              new Set(
+                allSubscribers
+                  .filter(
+                    (sub) => !Boolean(sub.isAttached) && Number(sub.id) !== id
+                  )
+                  .map((sub) => Number(sub.id))
+              )
+            );
+            setRemovedSubscribers(new Set());
+          }
+        } else if (selectAllMode === "removeAll") {
+          // All were deselected, now select this one
+          if (wasInitiallyAttached) {
+            setRemovedSubscribers(
+              new Set(
+                allSubscribers
+                  .filter(
+                    (sub) => Boolean(sub.isAttached) && Number(sub.id) !== id
+                  )
+                  .map((sub) => Number(sub.id))
+              )
+            );
+            setAddedSubscribers(new Set());
+          } else {
+            setAddedSubscribers(new Set([id]));
+            setRemovedSubscribers(
+              new Set(
+                allSubscribers
+                  .filter((sub) => Boolean(sub.isAttached))
+                  .map((sub) => Number(sub.id))
+              )
+            );
+          }
         }
-      } else if (selectAllMode === 'removeAll') {
-        // All were deselected, now select this one
-        if (wasInitiallyAttached) {
-          setRemovedSubscribers(new Set(allSubscribers.filter(sub => Boolean(sub.isAttached) && Number(sub.id) !== id).map(sub => Number(sub.id))));
-          setAddedSubscribers(new Set());
-        } else {
-          setAddedSubscribers(new Set([id]));
-          setRemovedSubscribers(new Set(allSubscribers.filter(sub => Boolean(sub.isAttached)).map(sub => Number(sub.id))));
-        }
+        return;
       }
-      return;
-    }
 
-    // Normal individual toggle logic
-    if (wasInitiallyAttached) {
-      setRemovedSubscribers(prev => {
-        const newSet = new Set(prev);
-        if (newSet.has(id)) {
-          newSet.delete(id);
-        } else {
-          newSet.add(id);
-        }
-        return newSet;
-      });
-    } else {
-      setAddedSubscribers(prev => {
-        const newSet = new Set(prev);
-        if (newSet.has(id)) {
-          newSet.delete(id);
-        } else {
-          newSet.add(id);
-        }
-        return newSet;
-      });
-    }
-  }, [selectAllMode, allSubscribers]);
+      // Normal individual toggle logic
+      if (wasInitiallyAttached) {
+        setRemovedSubscribers((prev) => {
+          const newSet = new Set(prev);
+          if (newSet.has(id)) {
+            newSet.delete(id);
+          } else {
+            newSet.add(id);
+          }
+          return newSet;
+        });
+      } else {
+        setAddedSubscribers((prev) => {
+          const newSet = new Set(prev);
+          if (newSet.has(id)) {
+            newSet.delete(id);
+          } else {
+            newSet.add(id);
+          }
+          return newSet;
+        });
+      }
+    },
+    [selectAllMode, allSubscribers]
+  );
 
-  const handleSelectAll = useCallback((checked: boolean) => {
-    if (allSubscribers.length === 0) return;
+  const handleSelectAll = useCallback(
+    (checked: boolean) => {
+      if (allSubscribers.length === 0) return;
 
-    if (checked) {
-      // Select all mode
-      setSelectAllMode('all');
-      setAddedSubscribers(new Set());
-      setRemovedSubscribers(new Set());
-    } else {
-      // Remove all mode
-      setSelectAllMode('removeAll');
-      setAddedSubscribers(new Set());
-      setRemovedSubscribers(new Set());
-    }
-  }, [allSubscribers]);
+      if (checked) {
+        // Select all mode
+        setSelectAllMode("all");
+        setAddedSubscribers(new Set());
+        setRemovedSubscribers(new Set());
+      } else {
+        // Remove all mode
+        setSelectAllMode("removeAll");
+        setAddedSubscribers(new Set());
+        setRemovedSubscribers(new Set());
+      }
+    },
+    [allSubscribers]
+  );
 
   const handleSave = useCallback(() => {
-    if (selectAllMode === 'all') {
+    if (selectAllMode === "all") {
       onSave({ addAll: true });
-    } else if (selectAllMode === 'removeAll') {
+    } else if (selectAllMode === "removeAll") {
       onSave({ removeAll: true });
     } else {
       // Individual selection mode
@@ -279,7 +338,7 @@ const SubscriberSelectionModal: React.FC<SubscriberSelectionModalProps> = ({
       } else {
         onSave({
           addSubscriberIds: Array.from(addedSubscribers),
-          removeSubscriberIds: Array.from(removedSubscribers)
+          removeSubscriberIds: Array.from(removedSubscribers),
         });
       }
     }
@@ -288,10 +347,10 @@ const SubscriberSelectionModal: React.FC<SubscriberSelectionModalProps> = ({
   // Enhanced close handler to prevent flash
   const handleClose = useCallback(() => {
     // Reset search term to prevent issues on next open
-    setSearchTerm('');
+    setSearchTerm("");
     setAddedSubscribers(new Set());
     setRemovedSubscribers(new Set());
-    setSelectAllMode('none');
+    setSelectAllMode("none");
     setIsInitialLoad(true);
     onClose();
   }, [onClose]);
@@ -363,7 +422,7 @@ const SubscriberSelectionModal: React.FC<SubscriberSelectionModalProps> = ({
                 boxShadow: theme.customShadows.sm,
                 borderRadius: "4px",
                 padding: "4px",
-                paddingX: 2
+                paddingX: 2,
               }}
             >
               <Stack direction={"row"} gap={1} alignItems="center">
@@ -372,8 +431,11 @@ const SubscriberSelectionModal: React.FC<SubscriberSelectionModalProps> = ({
                     label="Select All"
                     controlProps={{
                       onChange: (e) => handleSelectAll(e.target.checked),
-                      checked: selectAllMode === 'all',
-                      indeterminate: selectAllMode === 'none' && (addedSubscribers.size > 0 || removedSubscribers.size > 0),
+                      checked: selectAllMode === "all",
+                      indeterminate:
+                        selectAllMode === "none" &&
+                        (addedSubscribers.size > 0 ||
+                          removedSubscribers.size > 0),
                     }}
                   />
                 </Box>
@@ -389,27 +451,27 @@ const SubscriberSelectionModal: React.FC<SubscriberSelectionModalProps> = ({
                 </Box>
               </Stack>
             </Paper>
-            
-            <Box 
+
+            <Box
               ref={parentRef}
               sx={{
                 flex: 1,
-                maxHeight: '400px',
-                overflow: 'auto',
-                position: 'relative',
-                backgroundColor: 'background.paper',
-                borderRadius: '4px',
+                maxHeight: "400px",
+                overflow: "auto",
+                position: "relative",
+                backgroundColor: "background.paper",
+                borderRadius: "4px",
                 border: `1px solid ${theme.palette.divider}`,
-                marginTop: 2
+                marginTop: 2,
               }}
             >
               {showLoading ? (
                 <Box
                   sx={{
-                    display: 'flex',
-                    justifyContent: 'center',
-                    alignItems: 'center',
-                    height: '200px',
+                    display: "flex",
+                    justifyContent: "center",
+                    alignItems: "center",
+                    height: "200px",
                   }}
                 >
                   <CircularProgress />
@@ -417,10 +479,10 @@ const SubscriberSelectionModal: React.FC<SubscriberSelectionModalProps> = ({
               ) : allSubscribers.length === 0 ? (
                 <Box
                   sx={{
-                    display: 'flex',
-                    justifyContent: 'center',
-                    alignItems: 'center',
-                    height: '200px',
+                    display: "flex",
+                    justifyContent: "center",
+                    alignItems: "center",
+                    height: "200px",
                   }}
                 >
                   <Typography variant="body2" color="text.secondary">
@@ -431,8 +493,8 @@ const SubscriberSelectionModal: React.FC<SubscriberSelectionModalProps> = ({
                 <div
                   style={{
                     height: `${virtualizer.getTotalSize()}px`,
-                    width: '100%',
-                    position: 'relative'
+                    width: "100%",
+                    position: "relative",
                   }}
                 >
                   {virtualizer.getVirtualItems().map((virtualRow) => {
@@ -441,15 +503,15 @@ const SubscriberSelectionModal: React.FC<SubscriberSelectionModalProps> = ({
                         <Box
                           key={`loading-${virtualRow.index}`}
                           sx={{
-                            position: 'absolute',
+                            position: "absolute",
                             top: 0,
                             left: 0,
-                            width: '100%',
+                            width: "100%",
                             height: `${virtualRow.size}px`,
                             transform: `translateY(${virtualRow.start}px)`,
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
                           }}
                         >
                           <CircularProgress size={24} />
@@ -462,17 +524,22 @@ const SubscriberSelectionModal: React.FC<SubscriberSelectionModalProps> = ({
 
                     const wasInitiallyAttached = Boolean(subscriber.isAttached);
                     const isAdded = addedSubscribers.has(Number(subscriber.id));
-                    const isRemoved = removedSubscribers.has(Number(subscriber.id));
-                    
+                    const isRemoved = removedSubscribers.has(
+                      Number(subscriber.id)
+                    );
+
                     // Determine selection based on mode
                     let isSelected: boolean;
-                    if (selectAllMode === 'all') {
+                    if (selectAllMode === "all") {
                       isSelected = true; // All items are selected in this mode
-                    } else if (selectAllMode === 'removeAll') {
+                    } else if (selectAllMode === "removeAll") {
                       isSelected = false; // No items are selected in this mode
                     } else {
                       // Individual selection mode
-                      isSelected = Boolean((wasInitiallyAttached && !isRemoved) || (!wasInitiallyAttached && isAdded));
+                      isSelected = Boolean(
+                        (wasInitiallyAttached && !isRemoved) ||
+                          (!wasInitiallyAttached && isAdded)
+                      );
                     }
 
                     return (
@@ -480,23 +547,30 @@ const SubscriberSelectionModal: React.FC<SubscriberSelectionModalProps> = ({
                         key={`${subscriber.id}-${virtualRow.index}`}
                         elevation={0}
                         sx={{
-                          position: 'absolute',
+                          position: "absolute",
                           top: 0,
                           left: 0,
-                          width: '100%',
+                          width: "100%",
                           height: `${virtualRow.size}px`,
                           transform: `translateY(${virtualRow.start}px)`,
-                          backgroundColor: isSelected ? 'action.selected' : 'background.paper',
-                          '&:hover': {
-                            backgroundColor: 'action.hover',
+                          backgroundColor: isSelected
+                            ? "action.selected"
+                            : "background.paper",
+                          "&:hover": {
+                            backgroundColor: "action.hover",
                           },
                         }}
                       >
                         <ListItemButton
                           role={undefined}
-                          onClick={() => handleToggle(subscriber.id.toString(), subscriber.isAttached)}
+                          onClick={() =>
+                            handleToggle(
+                              subscriber.id.toString(),
+                              subscriber.isAttached
+                            )
+                          }
                           dense
-                          sx={{ height: '100%' }}
+                          sx={{ height: "100%" }}
                         >
                           <ListItemIcon sx={{ minWidth: 36 }}>
                             <Checkbox
@@ -510,8 +584,8 @@ const SubscriberSelectionModal: React.FC<SubscriberSelectionModalProps> = ({
                           <ListItemText
                             primary={subscriber.subscriberId}
                             primaryTypographyProps={{
-                              variant: 'body2',
-                              color: 'text.primary',
+                              variant: "body2",
+                              color: "text.primary",
                             }}
                           />
                         </ListItemButton>

@@ -6,25 +6,28 @@ import type {
   AppGroupListResponse,
   SubscriberListResponse,
   AppGroupResponse,
-  UpdateAppGroupPayload
+  UpdateAppGroupPayload,
 } from "./subscriberAppGroupInterface";
 
 const BASE_URL = SERVICE_URL.BASE_URL + "/subscriber/block";
-  
+
 /**
  * Fetches a paginated list of app groups
  */
 export const getAllAppGroups = async (
   params: PaginationParams
 ): Promise<AppGroupResponse<AppGroupListResponse>> => {
-  const { chunkSize, initialOffset, searchParam = '' } = params;
+  const { chunkSize, initialOffset, searchParam = "" } = params;
   let url = `${BASE_URL}/data?chunkSize=${chunkSize}&initialOffset=${initialOffset}`;
 
   if (searchParam) {
     url += `&searchParam=${encodeURIComponent(searchParam)}`;
   }
 
-  return makeApiCall<AppGroupResponse<AppGroupListResponse>>(url, HttpMethod.GET);
+  return makeApiCall<AppGroupResponse<AppGroupListResponse>>(
+    url,
+    HttpMethod.GET
+  );
 };
 
 /**
@@ -32,16 +35,19 @@ export const getAllAppGroups = async (
  */
 export const getAppGroupSubscribers = async (
   appGroupId: number,
-  params: Omit<PaginationParams, 'appGroupId'>
+  params: Omit<PaginationParams, "appGroupId">
 ): Promise<AppGroupResponse<SubscriberListResponse>> => {
-  const { chunkSize, initialOffset, searchParam = '' } = params;
+  const { chunkSize, initialOffset, searchParam = "" } = params;
   let url = `${BASE_URL}/subscriber?appGroupId=${appGroupId}&chunkSize=${chunkSize}&initialOffset=${initialOffset}`;
 
   if (searchParam) {
     url += `&searchParam=${encodeURIComponent(searchParam)}`;
   }
 
-  return makeApiCall<AppGroupResponse<SubscriberListResponse>>(url, HttpMethod.GET);
+  return makeApiCall<AppGroupResponse<SubscriberListResponse>>(
+    url,
+    HttpMethod.GET
+  );
 };
 
 /**
@@ -49,16 +55,19 @@ export const getAppGroupSubscribers = async (
  */
 export const getAppGroupSubscribersWithStatus = async (
   appGroupId: number,
-  params: Omit<PaginationParams, 'appGroupId'>
+  params: Omit<PaginationParams, "appGroupId">
 ): Promise<AppGroupResponse<SubscriberListResponse>> => {
-  const { chunkSize, initialOffset, searchParam = '' } = params;
+  const { chunkSize, initialOffset, searchParam = "" } = params;
   let url = `${BASE_URL}?appGroupId=${appGroupId}&chunkSize=${chunkSize}&initialOffset=${initialOffset}`;
 
   if (searchParam) {
     url += `&searchParam=${encodeURIComponent(searchParam)}`;
   }
 
-  return makeApiCall<AppGroupResponse<SubscriberListResponse>>(url, HttpMethod.GET);
+  return makeApiCall<AppGroupResponse<SubscriberListResponse>>(
+    url,
+    HttpMethod.GET
+  );
 };
 
 /**
@@ -68,7 +77,6 @@ export const updateAppGroupSubscribers = async (
   appGroupId: number,
   payload: UpdateAppGroupPayload
 ): Promise<{ message: string }> => {
-  const url = `${BASE_URL}/subscriber-block?appGroupId=${appGroupId}`;
+  const url = `${SERVICE_URL.BASE_URL}/subscriber/subscriber-block?appGroupId=${appGroupId}`;
   return makeApiCall<{ message: string }>(url, HttpMethod.PUT, payload);
 };
-

@@ -34,12 +34,23 @@ import { useToast } from "../../components/snackBar/SnackBarComponent";
 import SearchInputs from "../../components/SearchInputs";
 import SomethingWentWrong from "../../components/SomethingWentWrong";
 import { useCcsConfig } from "../../hooks/useCcsConfig";
+import type { Response } from "../subscriberRateLimit/subscriberRateLimitInterface";
 
 import SubscriberTable from "../../components/SubscriberTable";
 import SubscriberSelectionModal from "../../components/SubscriberSelectionModal";
-import { getAllAppGroups, getAppGroupSubscribers, updateAppGroupSubscribers } from "./subscriberAppGroupService";
-import type { AppGroup, AppGroupListResponse, AppGroupResponse, UpdateAppGroupPayload, SubscriberListResponse } from "./subscriberAppGroupInterface";
-
+import {
+  getAllAppGroups,
+  getAppGroupSubscribers,
+  updateAppGroupSubscribers,
+} from "./subscriberAppGroupService";
+import type {
+  AppGroup,
+  AppGroupListResponse,
+  AppGroupResponse,
+  UpdateAppGroupPayload,
+  SubscriberListResponse,
+} from "./subscriberAppGroupInterface";
+import type { AxiosError } from "axios";
 
 const SubscriberAppGroup: React.FC = () => {
   const queryClient = useQueryClient();
@@ -48,7 +59,9 @@ const SubscriberAppGroup: React.FC = () => {
 
   // State for subscriber edit modal
   const [editModalOpen, setEditModalOpen] = useState(false);
-  const [currentAppGroupId, setCurrentAppGroupId] = useState<number | null>(null);
+  const [currentAppGroupId, setCurrentAppGroupId] = useState<number | null>(
+    null
+  );
   const [isSaving, setIsSaving] = useState(false);
   const [innerDrawerOpen, setInnerDrawerOpen] = useState(true);
   const [activeIndex, setActiveIndex] = useState<{
@@ -61,18 +74,23 @@ const SubscriberAppGroup: React.FC = () => {
 
   const [searchAppGroup, setSearchAppGroup] = useState<string>("");
 
-
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(10);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState("");
 
   // Fetch subscribers for the selected plan
   const {
     data: subscribersData,
     isLoading: isLoadingSubscribers,
-    error: subscribersError
+    error: subscribersError,
   } = useQuery<AppGroupResponse<SubscriberListResponse>>({
-    queryKey: ['getAppGroupSubscribers', activeIndex.index, page, pageSize, searchQuery],
+    queryKey: [
+      "getAppGroupSubscribers",
+      activeIndex.index,
+      page,
+      pageSize,
+      searchQuery,
+    ],
     queryFn: () =>
       getAppGroupSubscribers(activeIndex.index, {
         chunkSize: pageSize,
@@ -116,14 +134,36 @@ const SubscriberAppGroup: React.FC = () => {
 
       setIsSaving(true);
       try {
-        const response = await updateAppGroupSubscribers(currentAppGroupId, subscriberChanges);
-        
+        const response = await updateAppGroupSubscribers(
+          currentAppGroupId,
+          subscriberChanges
+        );
+
         // Invalidate all queries that start with 'getAppGroupSubscribers' to refresh the data
         await queryClient.invalidateQueries({
           queryKey: ["getAppGroupSubscribers"],
           refetchType: "all",
           exact: false,
         });
+
+        // Also invalidate the app groups query to refresh the subscriber counts
+        await queryClient.invalidateQueries({
+          queryKey: ["getAllAppGroups"],
+          refetchType: "all",
+          exact: false,
+        });
+
+        // Update the activeIndex to reflect that subscribers are now attached
+        // This assumes that if we're saving subscribers, there are now subscribers attached
+        if (
+          subscriberChanges.addSubscriberIds &&
+          subscriberChanges.addSubscriberIds.length > 0
+        ) {
+          setActiveIndex((prev) => ({
+            ...prev,
+            hasSubscribers: true,
+          }));
+        }
 
         showToast(response?.message, "success", 3000);
         setEditModalOpen(false);
@@ -135,12 +175,11 @@ const SubscriberAppGroup: React.FC = () => {
         setIsSaving(false);
       }
     },
-    [currentAppGroupId, queryClient]
+    [currentAppGroupId, queryClient, showToast]
   );
   const toggelDrawer = () => {
     setInnerDrawerOpen((prev) => !prev);
   };
-
 
   const {
     data: gmsConfig,
@@ -149,23 +188,34 @@ const SubscriberAppGroup: React.FC = () => {
     refetch: refetchGms,
   } = useCcsConfig();
 
-  const { data, isLoading, isError: isAppGroupsError, refetch } = useQuery<
+  const {
+    data,
+    isLoading,
+    isError: isAppGroupsError,
+    error,
+    refetch,
+  } = useQuery<
     AppGroupResponse<AppGroupListResponse>,
-    Error,
+    AxiosError<Response>,
     AppGroup[]
   >({
     queryKey: ["getAllAppGroups", activeIndex.index],
-    queryFn: () => getAllAppGroups({
-      chunkSize: 10,
-      initialOffset: 0,
-      searchParam: "",
-    }),
+    queryFn: () =>
+      getAllAppGroups({
+        chunkSize: 10,
+        initialOffset: 0,
+        searchParam: "",
+      }),
     retry: false,
     select: (response) => response.data.appGroupBlockings,
     placeholderData: keepPreviousData,
   });
-
-
+  useEffect(() => {
+    if (isAppGroupsError) {
+      const errorMessage = error?.response?.data?.message || "";
+      showToast(errorMessage, "error", 3000);
+    }
+  }, [isAppGroupsError]);
 
   const filteredAppGroups = useMemo(() => {
     const searchTerm = searchAppGroup.toLowerCase();
@@ -182,40 +232,62 @@ const SubscriberAppGroup: React.FC = () => {
 
   // Debug log for memoized profiles
   useEffect(() => {
-    console.log('Memoized profiles:', memoizedAppGroups);
+    console.log("Memoized profiles:", memoizedAppGroups);
   }, [memoizedAppGroups]);
 
   useEffect(() => {
     if (memoizedAppGroups && memoizedAppGroups.length > 0) {
-      const appGroup = memoizedAppGroups.find((item) =>
-        activeIndex.name ? item.name === activeIndex.name : item.id === activeIndex.index
-      ) || memoizedAppGroups[0]; // Fallback to first profile if not found
+      const appGroup =
+        memoizedAppGroups.find((item) =>
+          activeIndex.name
+            ? item.name === activeIndex.name
+            : item.id === activeIndex.index
+        ) || memoizedAppGroups[0]; // Fallback to first profile if not found
 
       // Only update if something actually changed
-      if (appGroup && (
-        appGroup.id !== activeIndex.index ||
-        appGroup.name !== activeIndex.name ||
-        Boolean(appGroup.subscriberAttached) !== activeIndex.hasSubscribers
-      )) {
+      if (
+        appGroup &&
+        (appGroup.id !== activeIndex.index ||
+          appGroup.name !== activeIndex.name ||
+          Boolean(appGroup.subscriberAttached) !== activeIndex.hasSubscribers)
+      ) {
         setActiveIndex({
           index: appGroup.id,
           name: appGroup.name,
           hasSubscribers: Boolean(appGroup.subscriberAttached),
         });
       }
-    } else if (memoizedAppGroups?.length === 0 &&
+    } else if (
+      memoizedAppGroups?.length === 0 &&
       (activeIndex.name !== "" ||
         activeIndex.index !== 0 ||
-        activeIndex.hasSubscribers !== false)) {
+        activeIndex.hasSubscribers !== false)
+    ) {
       setActiveIndex({
         name: "",
         index: 0,
         hasSubscribers: false,
       });
     }
-  }, [memoizedAppGroups, activeIndex.name, activeIndex.index, activeIndex.hasSubscribers]);
+  }, [
+    memoizedAppGroups,
+    activeIndex.name,
+    activeIndex.index,
+    activeIndex.hasSubscribers,
+  ]);
 
-
+  // Update activeIndex.hasSubscribers based on current subscribers data
+  useEffect(() => {
+    if (subscribersData?.data?.subscribers && activeIndex.index) {
+      const hasSubscribers = subscribersData.data.subscribers.length > 0;
+      if (hasSubscribers !== activeIndex.hasSubscribers) {
+        setActiveIndex((prev) => ({
+          ...prev,
+          hasSubscribers: hasSubscribers,
+        }));
+      }
+    }
+  }, [subscribersData, activeIndex.index, activeIndex.hasSubscribers]);
 
   useEffect(() => {
     if (apiFailed && !isAppGroupsError && !gmsError) {
@@ -250,21 +322,16 @@ const SubscriberAppGroup: React.FC = () => {
       hasSubscribers: item.subscriberAttached > 0,
     });
   };
-  
+
   return apiFailed || isAppGroupsError || gmsError ? (
-    <SomethingWentWrong
-      onRetry={handleRetry}
-      isLoading={isLoading}
-    />
-  ) : (!isLoading && (!memoizedAppGroups || memoizedAppGroups.length === 0)) ? (
+    <SomethingWentWrong onRetry={handleRetry} isLoading={isLoading} />
+  ) : !isLoading && (!memoizedAppGroups || memoizedAppGroups.length === 0) ? (
     <Fragment>
       <EmptyPage
         backgroundIcon={false}
         title="No AppGroups are created !!"
-        subTitle={
-          "Start creating AppGroups by attaching files."
-        }
-        btnText="create"
+        subTitle={"Start creating AppGroups by attaching files."}
+        // btnText="create"
         // onClickHandle={openCreate}
         disabled={!!gmsConfig?.ccsStatus}
       />
@@ -458,12 +525,9 @@ const SubscriberAppGroup: React.FC = () => {
                               }}
                             >
                               <SvgComponent
-                                icon={
-                                  "urlFile"
-                                }
+                                icon={"urlFile"}
                                 style={{
-                                  fill:
-                                    "currentcolor",
+                                  fill: "currentcolor",
                                 }}
                               />
                               <Typography
@@ -623,7 +687,9 @@ const SubscriberAppGroup: React.FC = () => {
               {activeIndex.hasSubscribers && (
                 <HeaderBtn
                   title="Edit"
-                  handleOnclick={() => { handleOpenEditModal(activeIndex.index) }}
+                  handleOnclick={() => {
+                    handleOpenEditModal(activeIndex.index);
+                  }}
                   buttonProps={{ size: "large" }}
                   disabled={!!gmsConfig?.ccsStatus}
                 />
@@ -653,7 +719,7 @@ const SubscriberAppGroup: React.FC = () => {
                     handleSearch(e.target.value)
                   }
                   colorBlue
-                  onClear={() => handleSearch('')}
+                  onClear={() => handleSearch("")}
                 />
               </Paper>
               <Box

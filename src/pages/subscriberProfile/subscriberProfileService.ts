@@ -8,6 +8,7 @@ import type {
   ProfileListResponse,
   SubscriberListResponse,
 } from "./subscriberProfileInterface";
+import type { Response } from "../subscriberRateLimit/subscriberRateLimitInterface";
 
 const BASE_URL = `${SERVICE_URL.BASE_URL}/subscriber/profile`;
 
@@ -45,10 +46,9 @@ export const getProfileSubscribers = async (
     url += `&searchParam=${encodeURIComponent(searchParam)}`;
   }
 
-  const response = await makeApiCall<SubscriberProfileResponse<SubscriberListResponse>>(
-    url,
-    HttpMethod.GET
-  );
+  const response = await makeApiCall<
+    SubscriberProfileResponse<SubscriberListResponse>
+  >(url, HttpMethod.GET);
 
   return response;
 };
@@ -80,7 +80,7 @@ export const getProfileSubscribersWithStatus = async (
 export const updateProfileSubscribers = (
   profileId: number,
   payload: UpdateSubscriberProfilePayload
-) => {
+): Promise<Response> => {
   const url = `${SERVICE_URL.BASE_URL}/subscriber/subscriber-profile?profileId=${profileId}`;
   return makeApiCall(url, HttpMethod.PUT, payload);
 };
