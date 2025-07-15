@@ -330,7 +330,7 @@ const FileProgressBtn: React.FC<FileUploaderProps> = ({
           slotProps={{
             paper: {
               sx: {
-                width: "208px",
+                width: "197px",
                 border: "1px solid",
                 borderColor: "primary.main",
                 borderTopWidth: "0px",

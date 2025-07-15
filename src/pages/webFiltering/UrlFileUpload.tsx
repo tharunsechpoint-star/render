@@ -25,7 +25,7 @@ import {
   Zoom,
 } from "@mui/material";
 import type { Theme } from "@mui/material";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { partialMatchKey, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   deleteFile,
   downloadFiles,
@@ -816,6 +816,18 @@ const UrlFileUpload = () => {
           </Centered>
         ),
       },
+       {
+        field: "fileType",
+        headerName: "Category",
+        minWidth: 150,
+        renderCell: (params) => (
+          <Centered>
+            <Typography sx={{ fontSize: "14px", height: "fit-content",textTransform:'capitalize' }}>
+          {params.value}
+            </Typography>
+          </Centered>
+        ),
+      },
       {
         field: "redirect_uri",
         headerName: "Redirect URI",
@@ -917,6 +929,8 @@ const UrlFileUpload = () => {
         flex: 1,
         minWidth: 120,
         renderCell: (params) => {
+          const isInProgress = params.row.status === "inprogress";
+
           return (
             <Centered
               sx={{
@@ -965,9 +979,9 @@ const UrlFileUpload = () => {
                   )
                 ) : null}
                 {/* </Centered> */}
-                <FileProgressBtn
+       {!isInProgress&&   <FileProgressBtn
                   uploadFunction={multiUploadNonClassifiedFiles}
-                  type={activeTab.name} // Your category value goes here
+                  type={activeTab.name}  
                   onSuccess={handleOnUploadSuccess}
                   acceptedFileTypes=".txt,*"
                   buttonText="Overwrite"
@@ -986,13 +1000,9 @@ const UrlFileUpload = () => {
                   fileName={params.row.name}
                   disabled={!!ccsConfig?.ccsStatus}
                 />
-
-                {/* <HeaderBtn
-                  title="Overwrite"
-                  icon="upload"
-                  buttonProps={{ variant: "outlined" }}
-                /> */}
-                <IconButton
+}
+           
+             {   <IconButton
                   sx={{
                     padding: "6px",
                     margin: "0",
@@ -1005,7 +1015,7 @@ const UrlFileUpload = () => {
                     icon={"attachFiles"}
                     style={{ fill: "currentcolor" }}
                   />
-                </IconButton>
+                </IconButton>}
               </Box>
             </Centered>
           );
