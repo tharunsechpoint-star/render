@@ -14,7 +14,7 @@ import type { Subscriber } from "./subscriberInterfaces";
 import { useState, useEffect } from "react";
 import type { ChangeEvent } from "react";
 import SvgComponent from "../../components/SvgComponent";
-import type { GridColDef } from "@mui/x-data-grid";
+import type { GridColDef, GridRenderCellParams, GridTreeNodeWithRender } from "@mui/x-data-grid";
 
 import HeaderBtn from "../../components/header/HeaderBtn";
 import SearchInputs from "../../components/SearchInputs";
@@ -80,7 +80,7 @@ const SubscribersList = () => {
     isLoading,
     error: subscriberError,
     isError,
-  } = useQuery<{ message: string; data: Subscriber[]; length: number }, Error>({
+  } = useQuery({
     queryKey: ["subscribers", searchQuery, page, rowsPerPage],
     queryFn: () => getAllSubscribers(searchQuery, page, rowsPerPage),
     retry: (failureCount, error) => {
@@ -90,12 +90,12 @@ const SubscribersList = () => {
   });
 
   // Extract subscribers data from response
-  const subscribers = response?.data || [];
+  const subscribers = response?.data.subscribers || [];
 
   // Update total count when response changes
   useEffect(() => {
-    if (response?.length !== undefined) {
-      setTotalSubscriberCount(response.length);
+    if (response?.data?.length !== undefined) {
+      setTotalSubscriberCount(response.data.length);
     }
   }, [response]);
 
@@ -256,11 +256,11 @@ const SubscribersList = () => {
     //   sortable: false, // Disable sorting
     // },
     {
-      field: "ipv4",
+      field: "ipv4Count",
       headerName: "IPv4",
       flex: 1,
       sortable: false, // Disable sorting
-      renderCell: (params: { row: Subscriber }) => {
+      renderCell: (params: GridRenderCellParams<Subscriber, any, any, GridTreeNodeWithRender>) => {
         return (
           <Box
             sx={{
@@ -280,8 +280,7 @@ const SubscribersList = () => {
               onClick={() => handleViewSubscriberIPs(params.row)}
             >
               {
-                params.row.subscriberIps.filter((ip) => ip.ipType === "ipv4")
-                  .length
+                params.value
               }
             </Typography>
           </Box>
@@ -289,11 +288,11 @@ const SubscribersList = () => {
       },
     },
     {
-      field: "ipv6",
+      field: "ipv6Count",
       headerName: "IPv6",
       flex: 1,
       sortable: false, // Disable sorting
-      renderCell: (params: { row: Subscriber }) => {
+      renderCell: (params: GridRenderCellParams<Subscriber, any, any, GridTreeNodeWithRender>) => {
         return (
           <Box
             sx={{
@@ -313,8 +312,7 @@ const SubscribersList = () => {
               onClick={() => handleViewSubscriberIPs(params.row)}
             >
               {
-                params.row.subscriberIps.filter((ip) => ip.ipType === "ipv6")
-                  .length
+                params.value
               }
             </Typography>
           </Box>
@@ -326,14 +324,14 @@ const SubscribersList = () => {
       headerName: "Location",
       flex: 1,
       sortable: false, // Disable sorting
-      renderCell: (params: { row: Subscriber }) => params.row.country,
+      renderCell: (params: GridRenderCellParams<Subscriber, any, any, GridTreeNodeWithRender>) => params.row.country || "-",
     },
     {
       field: "activity",
       headerName: "Activity",
       flex: 1,
       sortable: false,
-      renderCell: (params: { row: Subscriber }) => {
+      renderCell: (params: GridRenderCellParams<Subscriber, any, any, GridTreeNodeWithRender>) => {
         return (
           <Box
             sx={{

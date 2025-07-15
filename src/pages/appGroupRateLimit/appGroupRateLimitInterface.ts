@@ -43,6 +43,7 @@ export interface getAppGroupRateLimitPayload {
   name: string;
   planPolicyId: number;
   appGroupIds: number[];
+  selectAll: boolean;
 }
 
 //view app group rate limit interface

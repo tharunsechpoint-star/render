@@ -449,8 +449,10 @@ const CreateAppGroupRateLimit = ({onSuccess}: Props) => {
   const handleSave = () => {
     let payload :getAppGroupRateLimitPayload = {
       name: name,
-      appGroupIds: Array.from(appGroupSelection.selectedItems).map(item=>item),
+      appGroupIds: appGroupSelection.selectedCount ===
+                            allAppGroups.length ? [] : Array.from(appGroupSelection.selectedItems).map(item=>item),
       planPolicyId: ratePlansCheckedRef.current?.id || 0,
+      selectAll: appGroupSelection.selectedCount === allAppGroups.length ? true : false,
     };
     if(id){
       payload.id = id;

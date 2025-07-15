@@ -48,6 +48,8 @@ import SearchInputs from "../../components/SearchInputs";
 import ConfirmModal from "../../components/ConfirmModal";
 import { debouncedState } from "../../common/helper/helper";
 import { useInView } from "react-intersection-observer";
+import { useCcsConfig } from "../../hooks/useCcsConfig";
+import SomethingWentWrong from "../../components/SomethingWentWrong";
 
 // Types
 interface PolicyRow {
@@ -76,6 +78,7 @@ interface PolicyPanelProps {
   fetchingNextPage: boolean;
   hasNextPage: boolean;
   fetchNextPage: () => void;
+  isCcsConnected: boolean;
 }
 
 // Reusable Table Component that mimics DataGrid behavior
@@ -382,6 +385,7 @@ const PolicyPanel: React.FC<PolicyPanelProps> = ({
   fetchingNextPage,
   hasNextPage,
   fetchNextPage,
+  isCcsConnected,
 }) => {
   const theme = useTheme();
 
@@ -432,7 +436,7 @@ const PolicyPanel: React.FC<PolicyPanelProps> = ({
             </Typography>
           </Stack>
         </Stack>
-        {rows.length > 0 && (
+        {rows.length > 0 && !isCcsConnected && (
           <Box>
             <HeaderBtn title={btnTitle} icon="add" handleOnclick={onAddClick} />
           </Box>
@@ -469,6 +473,7 @@ const PolicyPanel: React.FC<PolicyPanelProps> = ({
             btnText={
               title.includes("Allow") ? "Add Allow List" : "Add Deny List"
             }
+            disabled={isCcsConnected}
             onClickHandle={onAddClick}
           />
         )}
@@ -481,34 +486,11 @@ const PolicyPanel: React.FC<PolicyPanelProps> = ({
 const AppGroupPolicies: React.FC = () => {
   const theme = useTheme();
   const { showToast } = useToast();
-
-  // const [allowListRows, setAllowListRows] = useState<PolicyRow[]>([
-  //   { id: 1, name: "google.txt", applicationCount: 10, action: "Remove" },
-  //   { id: 2, name: "facebook.txt", applicationCount: 20, action: "Remove" },
-  //   { id: 3, name: "youtube.txt", applicationCount: 30, action: "Remove" },
-  // ]);
-
-  // const [denyListRows, setDenyListRows] = useState<PolicyRow[]>([
-  //   { id: 1, name: "StarLink.txt", applicationCount: 40, action: "Remove" },
-  //   { id: 2, name: "Razor.txt", applicationCount: 50, action: "Remove" },
-  //   { id: 3, name: "Twitter.txt", applicationCount: 60, action: "Remove" },
-  // ]);
-
   const [openSelectFileModal, setOpenSelectFileModal] = useState<{
     open: boolean;
     allowedDeny: "allow" | "deny" | null;
     selectAll: boolean;
   }>({ open: false, allowedDeny: null, selectAll: false });
-
-  // const [allGroups, setAllGroups] = useState<AppGroupResponse[]>([
-  //   { id: 1, name: "Super Cars", applicationCount: "10" },
-  //   { id: 2, name: "Super Bats", applicationCount: "20" },
-  //   { id: 3, name: "Super Dogs", applicationCount: "30" },
-  //   { id: 4, name: "Super Cats", applicationCount: "40" },
-  //   { id: 5, name: "Super Birds", applicationCount: "50" },
-  //   { id: 6, name: "Super Fish", applicationCount: "60" },
-  // ]);
-
   const [selectedGroups, setSelectedGroups] = useState<AppGroupResponse[]>([]);
   const [searchAllGroups, setSearchAllGroups] = useState<string>("");
   const [debouncedSearchAllGroups, setDebouncedSearchAllGroups] = useState<
@@ -520,6 +502,15 @@ const AppGroupPolicies: React.FC = () => {
     deleteItemName: string;
     id: number;
   }>({ open: false, allowedDeny: null, deleteItemName: "", id: 0 });
+  const [apiFailed,setApiFailed] = useState(false);
+
+  const {
+    data: ccsConfig,
+    isLoading: ccsLoading,
+    isError: ccsError,
+    error,
+    refetch: refetchCcs,
+  } = useCcsConfig();
 
   const chunkSize = 20;
 
@@ -574,7 +565,7 @@ const AppGroupPolicies: React.FC = () => {
             color="error"
             handleOnclick={() => onRemove(params.row.id, params.row.name)}
             title="Remove"
-            disabled={isDeleting}
+            disabled={isDeleting || !!ccsConfig?.ccsStatus}
             apiLoading={isDeleting}
             buttonProps={{
               size: "small",
@@ -687,8 +678,8 @@ const AppGroupPolicies: React.FC = () => {
   const saveFilesHandler = () => {
     const payload = {
       type: openSelectFileModal.allowedDeny || "allow",
-      appGroupIds: selectedGroups.map((file) => file.id),
-      selectAll: openSelectFileModal.selectAll,
+      appGroupIds: isChecked ? [] : selectedGroups.map((file) => file.id),
+      selectAll: isChecked,
     };
     saveFiles(payload);
   };
@@ -733,6 +724,8 @@ const AppGroupPolicies: React.FC = () => {
     hasNextPage: allowListHasNextPage,
     isFetchingNextPage: allowListIsFetchingNextPage,
     refetch: refetchAllowList,
+    isError: allowListError,
+    isSuccess: allowListSuccess,
   } = useInfiniteQuery({
     queryKey: ["allowAppGroupList"],
     queryFn: ({ pageParam = 1 }) =>
@@ -776,6 +769,8 @@ const AppGroupPolicies: React.FC = () => {
     hasNextPage: denyListHasNextPage,
     isFetchingNextPage: denyListIsFetchingNextPage,
     refetch: refetchDenyList,
+    isError: denyListError,
+    isSuccess: denyListSuccess,
   } = useInfiniteQuery({
     queryKey: ["denyAppGroupList"],
     queryFn: ({ pageParam = 1 }) =>
@@ -812,7 +807,26 @@ const AppGroupPolicies: React.FC = () => {
     });
   };
 
-  return (
+  const handleRetryAppSummary = useCallback(async () => {
+    setApiFailed(true); // ✅ Reset state before retrying
+    await refetchAllAppGroups();
+    await refetchAllowList();
+    await refetchDenyList();
+    await refetchCcs();
+  }, []);
+
+  useEffect(() => {
+    if ((allowListSuccess && !allowListError) && (denyListSuccess && !denyListError)) {
+      setApiFailed(false);
+    }
+  }, [allowListError, denyListError, allowListSuccess, denyListSuccess]);
+
+  return apiFailed || allowListError || denyListError || ccsError ? (
+    <SomethingWentWrong
+      onRetry={handleRetryAppSummary}
+      isLoading={allowListLoading || denyListLoading || ccsLoading}
+    />
+  ) : (
     <Main
       open={true}
       sx={{
@@ -882,6 +896,7 @@ const AppGroupPolicies: React.FC = () => {
             fetchingNextPage={allowListIsFetchingNextPage}
             hasNextPage={allowListHasNextPage}
             fetchNextPage={fetchNextAllowPage}
+            isCcsConnected={!!ccsConfig?.ccsStatus}
           />
         </Stack>
 
@@ -896,6 +911,7 @@ const AppGroupPolicies: React.FC = () => {
             fetchingNextPage={denyListIsFetchingNextPage}
             hasNextPage={denyListHasNextPage}
             fetchNextPage={fetchNextDenyPage}
+            isCcsConnected={!!ccsConfig?.ccsStatus}
           />
         </Stack>
       </Box>

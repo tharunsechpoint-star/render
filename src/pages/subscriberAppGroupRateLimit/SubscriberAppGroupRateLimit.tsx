@@ -1,5 +1,5 @@
 import { Box, IconButton, Paper, Stack, LinearProgress } from "@mui/material";
-import React, { useState, useTransition, useMemo, useCallback } from "react";
+import React, { useState, useTransition, useMemo, useCallback, useEffect } from "react";
 import { Typography } from "@mui/material";
 import type { GridColDef } from "@mui/x-data-grid";
 import CommonDataGridTable from "../../components/CommonDataGridTable";
@@ -20,6 +20,8 @@ import { debouncedState, getFormattedDate } from "../../common/helper/helper";
 import { useToast } from "../../components/snackBar/SnackBarComponent";
 import DetailesPage from "./DetailesPage";
 import EditSubscriberAppGroupRateLimit from "./EditSubscriberAppGroupRateLimit";
+import { useCcsConfig } from "../../hooks/useCcsConfig";
+import SomethingWentWrong from "../../components/SomethingWentWrong";
 
 const SubscriberAppGroupRateLimit = () => {
   const { showToast } = useToast();
@@ -47,6 +49,15 @@ const SubscriberAppGroupRateLimit = () => {
     subscriberId: undefined,
   });
 
+  const [apiFailed, setApiFailed] = useState(false);
+  const {
+    data: ccsConfig,
+    isLoading: ccsLoading,
+    isError: ccsError,
+    refetch: refetchCcs,
+    isSuccess: ccsSuccess,
+  } = useCcsConfig();
+
   // Use custom selection hook for better performance
   const {
     selectedCount,
@@ -61,7 +72,7 @@ const SubscriberAppGroupRateLimit = () => {
   const [rowsPerPage, setRowsPerPage] = useState(30);
   const [openCreateModal, setOpenCreateModal] = useState(false);
 
-  const { data, isLoading, refetch } = useQuery({
+  const { data, isLoading, refetch, isSuccess, isError } = useQuery({
     queryKey: [
       "getSubAppGrpRateLimit",
       page,
@@ -222,7 +233,21 @@ const SubscriberAppGroupRateLimit = () => {
     },
   });
 
-  return (
+  const handleRetry = () => {
+    setApiFailed(true);
+    refetch();
+    refetchCcs();
+  };
+
+  useEffect(()=>{
+    if(isSuccess && ccsSuccess){
+      setApiFailed(false);
+    }
+  },[isSuccess,ccsSuccess])
+
+  return apiFailed || ccsError || isError ? (
+    <SomethingWentWrong onRetry={handleRetry} isLoading={isLoading || ccsLoading}/>
+  ) : (
     <Stack
       sx={{
         flex: 1,
