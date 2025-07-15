@@ -42,7 +42,7 @@ import type {
   RateLimitResponse,
   RatePlanListResponse,
   UpdateSubscriberPlanPayload,
-  Response
+  Response,
 } from "./subscriberRateLimitInterface";
 import {
   getAllRateLimitPlans,
@@ -83,7 +83,6 @@ const SubscriberRateLimit: React.FC = () => {
     data: subscribersData,
     isLoading: isLoadingSubscribers,
     error: subscribersError,
-    refetch: refetchSubscribers,
   } = useQuery<RateLimitResponse<SubscriberListResponse>>({
     queryKey: [
       "planSubscribers",
@@ -135,10 +134,28 @@ const SubscriberRateLimit: React.FC = () => {
 
       setIsSaving(true);
       try {
-        const response = await updatePlanSubscribers(currentPlanId, subscriberChanges);
+        const response = await updatePlanSubscribers(
+          currentPlanId,
+          subscriberChanges
+        );
 
-        // Invalidate all queries that start with 'getPlansubscribers' to refresh the data
-        await refetchSubscribers();
+        await Promise.all([
+          queryClient.invalidateQueries({
+            queryKey: ["getPlansubscribers"],
+            refetchType: "all",
+            exact: false,
+          }),
+          queryClient.invalidateQueries({
+            queryKey: ["getAllRateLimitPlans"],
+            refetchType: "all",
+            exact: false,
+          }),
+        ]);
+
+        setActiveIndex((prev) => ({
+          ...prev,
+          hasSubscribers: true,
+        }));
 
         showToast(response?.message, "success", 3000);
         setEditModalOpen(false);
@@ -149,7 +166,7 @@ const SubscriberRateLimit: React.FC = () => {
         setIsSaving(false);
       }
     },
-    [currentPlanId]
+    [currentPlanId, queryClient]
   );
 
   const toggelDrawer = () => {
@@ -157,39 +174,41 @@ const SubscriberRateLimit: React.FC = () => {
   };
 
   const {
-    data: ccsConfig,
-    isLoading: ccsLoading,
-    isError: ccsError,
-    refetch: refetchCcs,
+    data: gmsConfig,
+    isLoading: gmsLoading,
+    isError: gmsError,
+    refetch: refetchGms,
   } = useCcsConfig();
 
   const {
     data,
     isLoading,
-    isError: isProfilesError,
+    isError: isRateLimitError,
     error,
     refetch,
-  } = useQuery<RateLimitResponse<RatePlanListResponse>, AxiosError<Response>, RateLimitPlan[]>(
-    {
-      queryKey: ["getAllRateLimitPlans", activeIndex.index],
-      queryFn: () =>
-        getAllRateLimitPlans({
-          chunkSize: 10,
-          initialOffset: 0,
-          searchParam: "",
-        }),
-      retry: false,
-      select: (response) => response.data.planPolicyDetails,
-      placeholderData: keepPreviousData,
-    }
-  );
+  } = useQuery<
+    RateLimitResponse<RatePlanListResponse>,
+    AxiosError<Response>,
+    RateLimitPlan[]
+  >({
+    queryKey: ["getAllRateLimitPlans"],
+    queryFn: () =>
+      getAllRateLimitPlans({
+        chunkSize: 10,
+        initialOffset: 0,
+        searchParam: "",
+      }),
+    retry: false,
+    select: (response) => response.data.planPolicyDetails,
+    placeholderData: keepPreviousData,
+  });
 
   useEffect(() => {
-    if (isProfilesError) {
+    if (isRateLimitError) {
       const errorMessage = error?.response?.data?.message || "";
       showToast(errorMessage, "error", 3000);
     }
-  }, [isProfilesError]);
+  }, [isRateLimitError]);
 
   const filteredRatePlans = useMemo(() => {
     const searchTerm = searchRatePlans.toLowerCase();
@@ -245,16 +264,29 @@ const SubscriberRateLimit: React.FC = () => {
     activeIndex.hasSubscribers,
   ]);
 
+  // Update activeIndex.hasSubscribers based on current subscribers data
   useEffect(() => {
-    if (apiFailed && !isProfilesError && !ccsError) {
+    if (subscribersData?.data?.subscribers && activeIndex.index) {
+      const hasSubscribers = subscribersData.data.subscribers.length > 0;
+      if (hasSubscribers !== activeIndex.hasSubscribers) {
+        setActiveIndex((prev) => ({
+          ...prev,
+          hasSubscribers: hasSubscribers,
+        }));
+      }
+    }
+  }, [subscribersData, activeIndex.index, activeIndex.hasSubscribers]);
+
+  useEffect(() => {
+    if (apiFailed && !isRateLimitError && !gmsError) {
       setApiFailed(false);
     }
-  }, [apiFailed, isProfilesError, ccsError]);
+  }, [apiFailed, isRateLimitError, gmsError]);
   const handleRetry = useCallback(async () => {
     setApiFailed(true); // ✅ Reset state before retrying
     await refetch();
-    await refetchCcs();
-  }, [isProfilesError, ccsError]);
+    await refetchGms();
+  }, [isRateLimitError, gmsError]);
   // const profiles:profileObj[] = [];
 
   const belowLarge = useMediaQuery(theme.breakpoints.down("lg"));
@@ -279,7 +311,7 @@ const SubscriberRateLimit: React.FC = () => {
     });
   };
 
-  return apiFailed || isProfilesError || ccsError ? (
+  return apiFailed || isRateLimitError || gmsError ? (
     <SomethingWentWrong onRetry={handleRetry} isLoading={isLoading} />
   ) : memoizedRatePlans.length === 0 && !isLoading ? (
     <Fragment>
@@ -287,9 +319,9 @@ const SubscriberRateLimit: React.FC = () => {
         backgroundIcon={false}
         title="No Rate Plans are created !!"
         subTitle={"Start creating Rate Plans by selecting different limits."}
-        btnText="create"
+        // btnText="create"
         // onClickHandle={openCreate}
-        disabled={!!ccsConfig?.ccsStatus}
+        disabled={!!gmsConfig?.ccsStatus}
       />
     </Fragment>
   ) : (
@@ -682,7 +714,7 @@ const SubscriberRateLimit: React.FC = () => {
                     handleOpenEditModal(activeIndex.index);
                   }}
                   buttonProps={{ size: "large" }}
-                  disabled={!!ccsConfig?.ccsStatus}
+                  disabled={!!gmsConfig?.ccsStatus}
                 />
               )}
             </Paper>
