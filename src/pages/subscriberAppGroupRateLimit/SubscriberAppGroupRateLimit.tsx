@@ -275,7 +275,9 @@ const SubscriberAppGroupRateLimit = () => {
         >
           Subscriber App Group Rate Limit
         </Typography>
-        <HeaderBtn title="Create" icon={"add_circle"} handleOnclick={() => setOpenCreateModal(true)}/>
+        {!ccsConfig?.ccsStatus &&  
+          <HeaderBtn title="Create" icon={"add_circle"} handleOnclick={() => setOpenCreateModal(true)}/>
+        }
       </Paper>
       <Stack sx={{ flex: 1, overflowY: "auto" }}>
         <Box sx={{ paddingX: 1 }}>
@@ -303,10 +305,12 @@ const SubscriberAppGroupRateLimit = () => {
                 debouncedState("", setDebouncedSearchSubscriber);
               }}
             />
-            <Box>
-              <HeaderBtn
-                title="Delete"
-                icon="delete"
+            {
+              !ccsConfig?.ccsStatus &&
+              <Box>
+                <HeaderBtn
+                  title="Delete"
+                  icon="delete"
                 color={"error"}
                 disabled={selectedCount === 0}
                 handleOnclick={() => {
@@ -322,6 +326,7 @@ const SubscriberAppGroupRateLimit = () => {
                 }}
               />
             </Box>
+          }
           </Paper>
         </Box>
         <Stack sx={{ flex: 1, position: "relative", overflowY: "auto" }}>
@@ -340,7 +345,7 @@ const SubscriberAppGroupRateLimit = () => {
             columns={columns}
             rows={allSubscriberAppGroupRateLimit}
             loading={isLoading || isPending}
-            checkboxSelection
+            checkboxSelection = {!ccsConfig?.ccsStatus}
             getRowId={(row) => row.id}
             rowSelectionModel={getSelectedArray()}
             onRowSelectionModelChange={(newSelectionModel) => {
@@ -366,6 +371,7 @@ const SubscriberAppGroupRateLimit = () => {
                     onClickHandle={() => {
                       setOpenCreateModal(true);
                     }}
+                    disabled={!!ccsConfig?.ccsStatus}
                   />
                 );
               },
