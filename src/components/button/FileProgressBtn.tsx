@@ -599,11 +599,11 @@ const FileProgressBtn: React.FC<FileUploaderProps> = ({
                     alignItems:'center',
                   }}
                 >
-                  <FormControlLabel
+                {type==="hashed"&&  <FormControlLabel
                     value="allow"
                     control={<Radio />}
                     label="Allow"
-                  />
+                  />}
                   <FormControlLabel
                     value="deny"
                     control={<Radio />}
