@@ -577,7 +577,7 @@ const SubscribersList = () => {
                 onRowsPerPageChange: handleRowsPerPageChange,
               }}
               checkboxSelection
-              getRowId={(row) => row.subscriberId}
+              getRowId={(row) => row?.subscriberId || ''}
               onRowSelectionModelChange={(newSelectionModel) => {
                 handleSelectionChange(newSelectionModel as string[]);
               }}

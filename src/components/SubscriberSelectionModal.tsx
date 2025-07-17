@@ -433,9 +433,11 @@ const SubscriberSelectionModal: React.FC<SubscriberSelectionModalProps> = ({
                       onChange: (e) => handleSelectAll(e.target.checked),
                       checked: selectAllMode === "all",
                       indeterminate:
-                        selectAllMode === "none" &&
+                        (selectAllMode === "none" &&
                         (addedSubscribers.size > 0 ||
-                          removedSubscribers.size > 0),
+                          removedSubscribers.size > 0)) ||
+                        allSubscribers.some(sub => sub.isAttached) && 
+                        !allSubscribers.every(sub => sub.isAttached),
                     }}
                   />
                 </Box>

@@ -287,7 +287,7 @@ const SubscriberAppGroup: React.FC = () => {
         }));
       }
     }
-  }, [subscribersData, activeIndex.index, activeIndex.hasSubscribers]);
+  }, [subscribersData, activeIndex.index]);
 
   useEffect(() => {
     if (apiFailed && !isAppGroupsError && !gmsError) {
