@@ -13,6 +13,7 @@ import type {
   getDetailedSubRatelimitRes,
   getAppGroupsRes,
   updatePayload,
+  deleteSubAppGrpRateLimitPayload,
 } from "./subscriberAppGroupRateLimit.interface";
 
 const baseUrl = SERVICE_URL.BASE_URL + "/subscriber/app-group-rate";
@@ -102,15 +103,14 @@ export const getDetailedSubRatelimit = (
 };
 
 export const deleteSubAppGrpRateLimit = (
-  subscriberIds: number[],
-  selectAllSubscribers: boolean
+  payload: deleteSubAppGrpRateLimitPayload
 ): Promise<{ message: string }> => {
   let url = baseUrl + "/subscriber";
-  if (selectAllSubscribers) {
-    url += `?selectAllSubscribers=${selectAllSubscribers}`;
+  if (payload.selectAllSubscribers) {
+    url += `?selectAllSubscribers=${payload.selectAllSubscribers}`;
   }
-  if (subscriberIds) {
-    url += `&subscriberIds=${subscriberIds.join(",")}`;
+  if (payload.subscriberIds) {
+    url += `&subscriberIds=${payload.subscriberIds.join(",")}`;
   }
   const method = HttpMethod.GET;
   return makeApiCall(url, method);

@@ -1,5 +1,5 @@
 import { Box, IconButton, Paper, Stack, LinearProgress } from "@mui/material";
-import React, { useState, useTransition, useMemo, useCallback } from "react";
+import React, { useState, useTransition, useMemo, useCallback, useEffect } from "react";
 import { Typography } from "@mui/material";
 import type { GridColDef } from "@mui/x-data-grid";
 import CommonDataGridTable from "../../components/CommonDataGridTable";
@@ -20,6 +20,9 @@ import { debouncedState, getFormattedDate } from "../../common/helper/helper";
 import { useToast } from "../../components/snackBar/SnackBarComponent";
 import DetailesPage from "./DetailesPage";
 import EditSubscriberAppGroupRateLimit from "./EditSubscriberAppGroupRateLimit";
+import { useCcsConfig } from "../../hooks/useCcsConfig";
+import SomethingWentWrong from "../../components/SomethingWentWrong";
+import type { deleteSubAppGrpRateLimitPayload } from "./subscriberAppGroupRateLimit.interface";
 
 const SubscriberAppGroupRateLimit = () => {
   const { showToast } = useToast();
@@ -47,6 +50,15 @@ const SubscriberAppGroupRateLimit = () => {
     subscriberId: undefined,
   });
 
+  const [apiFailed, setApiFailed] = useState(false);
+  const {
+    data: ccsConfig,
+    isLoading: ccsLoading,
+    isError: ccsError,
+    refetch: refetchCcs,
+    isSuccess: ccsSuccess,
+  } = useCcsConfig();
+
   // Use custom selection hook for better performance
   const {
     selectedCount,
@@ -61,7 +73,7 @@ const SubscriberAppGroupRateLimit = () => {
   const [rowsPerPage, setRowsPerPage] = useState(30);
   const [openCreateModal, setOpenCreateModal] = useState(false);
 
-  const { data, isLoading, refetch } = useQuery({
+  const { data, isLoading, refetch, isSuccess, isError } = useQuery({
     queryKey: [
       "getSubAppGrpRateLimit",
       page,
@@ -84,6 +96,9 @@ const SubscriberAppGroupRateLimit = () => {
   const handleSelectionChange = useCallback(
     (newSelectionModel: string[]) => {
       setSelection(newSelectionModel);
+      console.log(
+        getSelectedArray().length === allSubscriberAppGroupRateLimit.length
+      );
     },
     [setSelection]
   );
@@ -166,7 +181,7 @@ const SubscriberAppGroupRateLimit = () => {
             >
               <Stack direction={"row"} spacing={1}>
                 <IconButton
-                  disabled= {params.row.appGroupAttached === 0}
+                  disabled={params.row.appGroupAttached === 0}
                   onClick={() => {
                     setOpenDetailDrawer({
                       open: true,
@@ -179,9 +194,9 @@ const SubscriberAppGroupRateLimit = () => {
                     icon="visibility"
                     style={{ fill: "currentcolor" }}
                   />
-                </IconButton> 
+                </IconButton>
                 <IconButton
-                  disabled= {params.row.appGroupAttached === 0}
+                  disabled={params.row.appGroupAttached === 0}
                   onClick={() => {
                     setOpenEditModal({
                       open: true,
@@ -208,8 +223,10 @@ const SubscriberAppGroupRateLimit = () => {
 
   const { mutateAsync: deleteSubAppGrpRateLimitMutation } = useMutation({
     mutationKey: ["deleteSubAppGrpRateLimit"],
-    mutationFn: (subscriberIds: number[]) =>
-      deleteSubAppGrpRateLimit(subscriberIds,false),
+    mutationFn: (payload: deleteSubAppGrpRateLimitPayload) =>
+      deleteSubAppGrpRateLimit(
+        payload
+      ),
     onSuccess: (data) => {
       showToast(data.message, "success");
       refetch();
@@ -222,7 +239,21 @@ const SubscriberAppGroupRateLimit = () => {
     },
   });
 
-  return (
+  const handleRetry = () => {
+    setApiFailed(true);
+    refetch();
+    refetchCcs();
+  };
+
+  useEffect(()=>{
+    if(isSuccess && ccsSuccess){
+      setApiFailed(false);
+    }
+  },[isSuccess,ccsSuccess])
+
+  return apiFailed || ccsError || isError ? (
+    <SomethingWentWrong onRetry={handleRetry} isLoading={isLoading || ccsLoading}/>
+  ) : (
     <Stack
       sx={{
         flex: 1,
@@ -250,7 +281,9 @@ const SubscriberAppGroupRateLimit = () => {
         >
           Subscriber App Group Rate Limit
         </Typography>
-        <HeaderBtn title="Create" icon={"add_circle"} handleOnclick={() => setOpenCreateModal(true)}/>
+        {!ccsConfig?.ccsStatus &&  
+          <HeaderBtn title="Create" icon={"add_circle"} handleOnclick={() => setOpenCreateModal(true)}/>
+        }
       </Paper>
       <Stack sx={{ flex: 1, overflowY: "auto" }}>
         <Box sx={{ paddingX: 1 }}>
@@ -278,17 +311,26 @@ const SubscriberAppGroupRateLimit = () => {
                 debouncedState("", setDebouncedSearchSubscriber);
               }}
             />
-            <Box>
-              <HeaderBtn
-                title="Delete"
-                icon="delete"
+            {
+              !ccsConfig?.ccsStatus &&
+              <Box>
+                <HeaderBtn
+                  title="Delete"
+                  icon="delete"
                 color={"error"}
                 disabled={selectedCount === 0}
                 handleOnclick={() => {
                   // Access selected rows from hook
                   const selectedIds = getSelectedArray();
                   deleteSubAppGrpRateLimitMutation(
-                    selectedIds.map((id) => Number(id))
+                    {
+                      subscriberIds: getSelectedArray().length ===
+                        allSubscriberAppGroupRateLimit.length
+                        ? []
+                        : selectedIds.map((id) => Number(id)),
+                      selectAllSubscribers: getSelectedArray().length ===
+                        allSubscriberAppGroupRateLimit.length
+                    }
                   );
                   console.log("Deleting rows:", selectedIds);
                   // Add your delete logic here
@@ -297,6 +339,7 @@ const SubscriberAppGroupRateLimit = () => {
                 }}
               />
             </Box>
+          }
           </Paper>
         </Box>
         <Stack sx={{ flex: 1, position: "relative", overflowY: "auto" }}>
@@ -315,7 +358,7 @@ const SubscriberAppGroupRateLimit = () => {
             columns={columns}
             rows={allSubscriberAppGroupRateLimit}
             loading={isLoading || isPending}
-            checkboxSelection
+            checkboxSelection = {!ccsConfig?.ccsStatus}
             getRowId={(row) => row.id}
             rowSelectionModel={getSelectedArray()}
             onRowSelectionModelChange={(newSelectionModel) => {
@@ -341,6 +384,7 @@ const SubscriberAppGroupRateLimit = () => {
                     onClickHandle={() => {
                       setOpenCreateModal(true);
                     }}
+                    disabled={!!ccsConfig?.ccsStatus}
                   />
                 );
               },

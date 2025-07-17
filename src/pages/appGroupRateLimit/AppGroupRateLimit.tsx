@@ -27,7 +27,7 @@ import {
   getAppGroupRateLimits,
   getSelectedAppGroupRateLimit,
 } from "./appGroupRateLimitService";
-import { getFormattedDate } from "../../common/helper/helper";
+import { debouncedState, getFormattedDate } from "../../common/helper/helper";
 import type {
   deleteAppGroupRateLimitPayload,
   getAppGroupRateLimitType,
@@ -36,6 +36,7 @@ import { useNavigate, useLocation } from "react-router-dom";
 import ConfirmModal from "../../components/ConfirmModal";
 import { useSelectionManager } from "../../hooks/useSelectionManager";
 import { useCcsConfig } from "../../hooks/useCcsConfig";
+import SomethingWentWrong from "../../components/SomethingWentWrong";
 
 type Props = {};
 
@@ -46,6 +47,7 @@ const AppGroupRateLimit = (props: Props) => {
   const location = useLocation();
   const [openCreateModal, setOpenCreateModal] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [debouncedSearchSubscriber, setDebouncedSearchSubscriber] = useState("");
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(30);
   const [openConfirmModal, setOpenConfirmModal] = useState(false);
@@ -58,6 +60,14 @@ const AppGroupRateLimit = (props: Props) => {
     open: false,
     id: 0,
   });
+  const [apiFailed, setApiFailed] = useState(false);
+   const {
+      data: ccsConfig,
+      isLoading: ccsLoading,
+      isError: ccsError,
+      refetch: refetchCcs,
+      isSuccess: ccsSuccess,
+    } = useCcsConfig();
   // Use custom selection hook for better performance
   const {
     selectedCount,
@@ -74,17 +84,9 @@ const AppGroupRateLimit = (props: Props) => {
     }
   }, [location.state]);
 
-  const {
-    data: gmsConfig,
-    isLoading: gmsLoading,
-    isError: gmsError,
-    error,
-    refetch: refetchGms,
-  } = useCcsConfig();
-
-  const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ["appGroupRateLimit"],
-    queryFn: getAppGroupRateLimits,
+  const { data, isLoading, isError, refetch,isSuccess } = useQuery({
+    queryKey: ["appGroupRateLimit", debouncedSearchSubscriber],
+    queryFn: () => getAppGroupRateLimits(debouncedSearchSubscriber),
     retry: false,
   });
 
@@ -159,7 +161,7 @@ const AppGroupRateLimit = (props: Props) => {
               <IconButton
                 size="small"
                 onClick={() => handleEditSubscriber(params.row)}
-                disabled={!!gmsConfig?.ccsStatus}
+                disabled={!!ccsConfig?.ccsStatus}
               >
                 <SvgComponent
                   icon="edit"
@@ -219,6 +221,7 @@ const AppGroupRateLimit = (props: Props) => {
   // Handle search input change
   const handleSearchChange = (event: ChangeEvent<HTMLInputElement>) => {
     setSearchQuery(event.target.value);
+    debouncedState(event.target.value, setDebouncedSearchSubscriber);
     setPage(0); // Reset to first page when search changes
   };
 
@@ -240,6 +243,7 @@ const AppGroupRateLimit = (props: Props) => {
 
   const handleSuccess = () => {
     setOpenCreateModal(false);
+    navigate(-1);
     refetch();
   };
 
@@ -251,7 +255,21 @@ const AppGroupRateLimit = (props: Props) => {
     placeholderData: keepPreviousData
   });
 
-  return (
+  const handleRetry = () => {
+    setApiFailed(true);
+    refetch();
+    refetchCcs();
+  };
+
+  useEffect(()=>{
+    if(isSuccess && ccsSuccess){
+      setApiFailed(false);
+    }
+  },[isSuccess,ccsSuccess])
+
+  return apiFailed || ccsError || isError ? (
+    <SomethingWentWrong onRetry={handleRetry} isLoading={isLoading || ccsLoading}/>
+  ) : (
     <Main
       open={true}
       sx={{
@@ -319,7 +337,7 @@ const AppGroupRateLimit = (props: Props) => {
               icon="add"
               color={"primary"}
               handleOnclick={() => setOpenCreateModal(true)}
-              disabled={!!gmsConfig?.ccsStatus}
+              disabled={!!ccsConfig?.ccsStatus}
             />
           </Box>
         )}
@@ -356,7 +374,7 @@ const AppGroupRateLimit = (props: Props) => {
                   icon="delete"
                   color={"error"}
                   disabled={
-                    !!gmsConfig?.ccsStatus ||
+                    !!ccsConfig?.ccsStatus ||
                     getSelectedArray().length === 0 ||
                     deleteLoading
                   }
@@ -377,7 +395,7 @@ const AppGroupRateLimit = (props: Props) => {
           <CommonDataGridTable
             rows={allAppGroupRateLimit}
             columns={column}
-            loading={gmsLoading || isLoading}
+            loading={ccsLoading || isLoading}
             tablePaginationProps={{
               page,
               count: data?.total || 0, // Use the total count from API
@@ -404,7 +422,7 @@ const AppGroupRateLimit = (props: Props) => {
                       handleOnclick={() => {
                         setOpenCreateModal(true);
                       }}
-                      disabled={!!gmsConfig?.ccsStatus}
+                      disabled={!!ccsConfig?.ccsStatus}
                     />
                   }
                 />

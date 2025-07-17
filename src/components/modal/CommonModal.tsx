@@ -73,6 +73,7 @@ const CommonModal = ({
             borderRadius: "12px",
             paddingTop: "6px",
             height: "auto",
+            width: "100%",
           },
         }}
         {...props}
@@ -98,7 +99,7 @@ const CommonModal = ({
             handleOnclick={handleButtonClose}
             buttonProps={{ variant: "outlined" }}
             sx={{ borderColor: "#D0D5DD" }}
-            color={"#D0D5DD"}
+            color={"primary"}
             bgcolor={"#FFF"}
           />
           <HeaderBtn

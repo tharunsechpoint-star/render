@@ -424,7 +424,7 @@ const CreateAppGroupRateLimit = ({onSuccess}: Props) => {
       setName(selectedAppGroupRateLimitData.name);
       setValue(1);
       //push selected app groups to list
-      setAllAppGroups(prev=> [...prev, ...selectedAppGroupRateLimitData.appGroupNames])
+      setAllAppGroups(prev=> [...new Set([...prev, ...selectedAppGroupRateLimitData.appGroupNames])])
       appGroupSelection.selectAll(selectedAppGroupRateLimitData.appGroupNames.map((appGroup) => appGroup.id));
       //set rate plan
       ratePlansCheckedRef.current = allRatePlans.find((plan) => plan.id === selectedAppGroupRateLimitData.planPolicy.id);
@@ -448,10 +448,14 @@ const CreateAppGroupRateLimit = ({onSuccess}: Props) => {
 
   const handleSave = () => {
     let payload :getAppGroupRateLimitPayload = {
-      name: name,
-      appGroupIds: Array.from(appGroupSelection.selectedItems).map(item=>item),
+      appGroupIds: appGroupSelection.selectedCount ===
+                            allAppGroups.length ? [] : Array.from(appGroupSelection.selectedItems).map(item=>item),
       planPolicyId: ratePlansCheckedRef.current?.id || 0,
+      selectAll: appGroupSelection.selectedCount === allAppGroups.length ? true : false,
     };
+    if(!id){
+      payload.name = name;
+    }
     if(id){
       payload.id = id;
     }

@@ -245,6 +245,7 @@ const EditSubscriberAppGroupRateLimit = ({ onSuccess, id }: Props) => {
     fetchNextPage: fetchNewAppGroupsNextPage,
     hasNextPage: hasNewAppGroupsNextPage,
     isFetchingNextPage: fetchingNextNewAppGroups,
+    refetch: refetchNewAppGroups,
   } = useInfiniteQuery({
     queryKey: ["newAppGroups" [id]],
     queryFn: async ({ pageParam = 0 }) => {
@@ -308,6 +309,7 @@ const EditSubscriberAppGroupRateLimit = ({ onSuccess, id }: Props) => {
       appGroupSelection.clearAll();
       await refetchAppGroups();
       await refetchRatePlans();
+      await refetchNewAppGroups();
       setRatePlans({});
       setOriginalPlans({});
     },
@@ -1031,6 +1033,7 @@ const EditSubscriberAppGroupRateLimit = ({ onSuccess, id }: Props) => {
           disabled={newAppGroup.isAddedd}
           color="primary"
           handleOnclick={() => {
+            allNewAppGroups.length === 0 ? showToast("Please create app groups","info") :
             setNewAppGroup({
               isAddedd: true,
               appGroup: undefined,

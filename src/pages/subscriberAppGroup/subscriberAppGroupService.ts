@@ -2,12 +2,13 @@ import { SERVICE_URL } from "../../environment/api.enum";
 import { makeApiCall } from "../../services/backendCommunicationService";
 import { HttpMethod } from "../../utils/constants";
 import type {
-  PaginationParams,
   AppGroupListResponse,
-  SubscriberListResponse,
   AppGroupResponse,
+  PaginationParams,
+  SubscriberListResponse,
   UpdateAppGroupPayload,
 } from "./subscriberAppGroupInterface";
+
 
 const BASE_URL = SERVICE_URL.BASE_URL + "/subscriber/block";
 

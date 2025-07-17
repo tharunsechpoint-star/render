@@ -49,6 +49,10 @@ export interface SubscriberResponse {
 
 export interface SubscriberListResponse {
     message: string;
-    length: number;
-    data: Subscriber[];
+    data: {
+        subscribers:Subscriber[],
+        totalPages: number,
+        currentPage: number,
+        length: number;
+    };
 }
