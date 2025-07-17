@@ -291,7 +291,7 @@ const SubscriberProfile: React.FC = () => {
         }));
       }
     }
-  }, [subscribersData, activeIndex.index, activeIndex.hasSubscribers]);
+  }, [subscribersData, activeIndex.index]);
 
   useEffect(() => {
     if (apiFailed && !isProfilesError && !gmsError) {

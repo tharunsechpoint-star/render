@@ -141,7 +141,7 @@ const SubscriberRateLimit: React.FC = () => {
 
         await Promise.all([
           queryClient.invalidateQueries({
-            queryKey: ["getPlansubscribers"],
+            queryKey: ["planSubscribers", currentPlanId],
             refetchType: "all",
             exact: false,
           }),
@@ -275,7 +275,7 @@ const SubscriberRateLimit: React.FC = () => {
         }));
       }
     }
-  }, [subscribersData, activeIndex.index, activeIndex.hasSubscribers]);
+  }, [subscribersData, activeIndex.index]);
 
   useEffect(() => {
     if (apiFailed && !isRateLimitError && !gmsError) {
