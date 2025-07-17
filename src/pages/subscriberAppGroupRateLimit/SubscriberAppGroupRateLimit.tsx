@@ -22,6 +22,7 @@ import DetailesPage from "./DetailesPage";
 import EditSubscriberAppGroupRateLimit from "./EditSubscriberAppGroupRateLimit";
 import { useCcsConfig } from "../../hooks/useCcsConfig";
 import SomethingWentWrong from "../../components/SomethingWentWrong";
+import type { deleteSubAppGrpRateLimitPayload } from "./subscriberAppGroupRateLimit.interface";
 
 const SubscriberAppGroupRateLimit = () => {
   const { showToast } = useToast();
@@ -95,6 +96,9 @@ const SubscriberAppGroupRateLimit = () => {
   const handleSelectionChange = useCallback(
     (newSelectionModel: string[]) => {
       setSelection(newSelectionModel);
+      console.log(
+        getSelectedArray().length === allSubscriberAppGroupRateLimit.length
+      );
     },
     [setSelection]
   );
@@ -177,7 +181,7 @@ const SubscriberAppGroupRateLimit = () => {
             >
               <Stack direction={"row"} spacing={1}>
                 <IconButton
-                  disabled= {params.row.appGroupAttached === 0}
+                  disabled={params.row.appGroupAttached === 0}
                   onClick={() => {
                     setOpenDetailDrawer({
                       open: true,
@@ -190,9 +194,9 @@ const SubscriberAppGroupRateLimit = () => {
                     icon="visibility"
                     style={{ fill: "currentcolor" }}
                   />
-                </IconButton> 
+                </IconButton>
                 <IconButton
-                  disabled= {params.row.appGroupAttached === 0}
+                  disabled={params.row.appGroupAttached === 0}
                   onClick={() => {
                     setOpenEditModal({
                       open: true,
@@ -219,8 +223,10 @@ const SubscriberAppGroupRateLimit = () => {
 
   const { mutateAsync: deleteSubAppGrpRateLimitMutation } = useMutation({
     mutationKey: ["deleteSubAppGrpRateLimit"],
-    mutationFn: (subscriberIds: number[]) =>
-      deleteSubAppGrpRateLimit(subscriberIds,false),
+    mutationFn: (payload: deleteSubAppGrpRateLimitPayload) =>
+      deleteSubAppGrpRateLimit(
+        payload
+      ),
     onSuccess: (data) => {
       showToast(data.message, "success");
       refetch();
@@ -317,7 +323,14 @@ const SubscriberAppGroupRateLimit = () => {
                   // Access selected rows from hook
                   const selectedIds = getSelectedArray();
                   deleteSubAppGrpRateLimitMutation(
-                    selectedIds.map((id) => Number(id))
+                    {
+                      subscriberIds: getSelectedArray().length ===
+                        allSubscriberAppGroupRateLimit.length
+                        ? []
+                        : selectedIds.map((id) => Number(id)),
+                      selectAllSubscribers: getSelectedArray().length ===
+                        allSubscriberAppGroupRateLimit.length
+                    }
                   );
                   console.log("Deleting rows:", selectedIds);
                   // Add your delete logic here

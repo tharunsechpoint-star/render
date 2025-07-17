@@ -108,6 +108,11 @@ export interface getDetailedSubRatelimitRes {
   };
 }
 
+export interface deleteSubAppGrpRateLimitPayload {
+  subscriberIds: number[];
+  selectAllSubscribers: boolean;
+}
+
 // updating interfaces 
 
 export interface getAppGroupsType {

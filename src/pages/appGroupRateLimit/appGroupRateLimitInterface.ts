@@ -40,7 +40,7 @@ export interface getPlanPolicyApiRes {
 
 export interface getAppGroupRateLimitPayload {
   id?: number;
-  name: string;
+  name?: string;
   planPolicyId: number;
   appGroupIds: number[];
   selectAll: boolean;

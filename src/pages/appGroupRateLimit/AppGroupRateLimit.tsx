@@ -27,7 +27,7 @@ import {
   getAppGroupRateLimits,
   getSelectedAppGroupRateLimit,
 } from "./appGroupRateLimitService";
-import { getFormattedDate } from "../../common/helper/helper";
+import { debouncedState, getFormattedDate } from "../../common/helper/helper";
 import type {
   deleteAppGroupRateLimitPayload,
   getAppGroupRateLimitType,
@@ -47,6 +47,7 @@ const AppGroupRateLimit = (props: Props) => {
   const location = useLocation();
   const [openCreateModal, setOpenCreateModal] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [debouncedSearchSubscriber, setDebouncedSearchSubscriber] = useState("");
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(30);
   const [openConfirmModal, setOpenConfirmModal] = useState(false);
@@ -84,8 +85,8 @@ const AppGroupRateLimit = (props: Props) => {
   }, [location.state]);
 
   const { data, isLoading, isError, refetch,isSuccess } = useQuery({
-    queryKey: ["appGroupRateLimit"],
-    queryFn: getAppGroupRateLimits,
+    queryKey: ["appGroupRateLimit", debouncedSearchSubscriber],
+    queryFn: () => getAppGroupRateLimits(debouncedSearchSubscriber),
     retry: false,
   });
 
@@ -220,6 +221,7 @@ const AppGroupRateLimit = (props: Props) => {
   // Handle search input change
   const handleSearchChange = (event: ChangeEvent<HTMLInputElement>) => {
     setSearchQuery(event.target.value);
+    debouncedState(event.target.value, setDebouncedSearchSubscriber);
     setPage(0); // Reset to first page when search changes
   };
 
@@ -241,6 +243,7 @@ const AppGroupRateLimit = (props: Props) => {
 
   const handleSuccess = () => {
     setOpenCreateModal(false);
+    navigate(-1);
     refetch();
   };
 

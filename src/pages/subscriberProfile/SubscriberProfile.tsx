@@ -18,7 +18,7 @@ import {
   useMediaQuery,
 } from "@mui/material";
 import EmptyPage from "../../components/EmptyPage";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import {
   useQuery,
   useQueryClient,
@@ -56,6 +56,7 @@ import type {
 import type { AxiosError } from "axios";
 
 const SubscriberProfile: React.FC = () => {
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const theme = useTheme();
   const { showToast } = useToast();
@@ -345,6 +346,10 @@ const SubscriberProfile: React.FC = () => {
         subTitle={"Start creating Profiles by attaching files."}
         // btnText="create"
         // onClickHandle={openCreate}
+        onClickHandle={()=>{
+          showToast("Create Profiles to Attach Subscribers", "info", 3000);
+          navigate('/profiles/create')
+        }}
         disabled={!!gmsConfig?.ccsStatus}
       />
     </Fragment>

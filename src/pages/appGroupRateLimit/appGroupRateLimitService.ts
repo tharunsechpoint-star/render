@@ -38,7 +38,7 @@ export const getAppGroups = (
 ): Promise<getAppGroupsApiRes> => {
   let url =
     appGroupRateLimitUrl +
-    `/unbound-app-groups?Size=${payload.chunkSize}&offset=${payload.page}&searchParam=${payload.searchParam}`;
+    `/unbound-app-groups?size=${payload.chunkSize}&offset=${payload.page}&searchParam=${payload.searchParam}`;
   const method = HttpMethod.GET;
   return makeApiCall(url, method);
 };
@@ -62,11 +62,13 @@ export const createAppGroupRateLimit = (payload: getAppGroupRateLimitPayload): P
 
 //view app group rate limit service
 
-export const getAppGroupRateLimits = ():Promise<getAppGroupRateLimitApiRes> => {
-  const url = appGroupRateLimitUrl;
+export const getAppGroupRateLimits = (
+  searchParam?: string
+): Promise<getAppGroupRateLimitApiRes> => {
+  const url = appGroupRateLimitUrl + `?searchParam=${searchParam}`;
   const method = HttpMethod.GET;
   return makeApiCall(url, method);
-}
+};
 
 export const deleteAppGroupRateLimit = (
   payload: deleteAppGroupRateLimitPayload
