@@ -18,7 +18,7 @@ import {
   IconButton,
   useTheme,
 } from "@mui/material";
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { getAllSubscribersWithStatus } from "../pages/subscriberRateLimit/subscriberRateLimitService";
 import { getProfileSubscribersWithStatus } from "../pages/subscriberProfile/subscriberProfileService";
 import { useVirtualizer } from "@tanstack/react-virtual";
@@ -82,14 +82,24 @@ const SubscriberSelectionModal: React.FC<SubscriberSelectionModalProps> = ({
   const [searchTerm, setSearchTerm] = useState("");
   const [selectAllMode, setSelectAllMode] = useState<
     "none" | "all" | "removeAll"
-  >("none"); // Track select all state
+  >("none");
   const parentRef = React.useRef<HTMLDivElement>(null);
   const [isInitialLoad, setIsInitialLoad] = useState(true);
   const theme = useTheme();
   const { showToast } = useToast();
+  const queryClient = useQueryClient();
 
   // Debounce search term to prevent rapid API calls
   const debouncedSearchTerm = useDebounce(searchTerm, 300);
+
+  // Generate query key
+  const queryKey = [
+    "subscribersWithStatus",
+    planPolicyId,
+    profileId,
+    appGroupId,
+    debouncedSearchTerm,
+  ];
 
   // Reset states when modal opens/closes
   useEffect(() => {
@@ -99,8 +109,11 @@ const SubscriberSelectionModal: React.FC<SubscriberSelectionModalProps> = ({
       setSearchTerm("");
       setSelectAllMode("none");
       setIsInitialLoad(true);
+      
+      // Clear any existing cache for this query to force fresh data
+      queryClient.removeQueries({ queryKey });
     }
-  }, [open]);
+  }, [open, queryClient, planPolicyId, profileId, appGroupId]);
 
   const {
     data,
@@ -111,13 +124,7 @@ const SubscriberSelectionModal: React.FC<SubscriberSelectionModalProps> = ({
     hasNextPage,
     isFetchingNextPage,
   } = useInfiniteQuery({
-    queryKey: [
-      "subscribersWithStatus",
-      planPolicyId,
-      profileId,
-      appGroupId,
-      debouncedSearchTerm,
-    ],
+    queryKey,
     queryFn: async ({ pageParam = 0 }) => {
       let response;
       if (profileId) {
@@ -132,6 +139,7 @@ const SubscriberSelectionModal: React.FC<SubscriberSelectionModalProps> = ({
             length: result.data.length || 0,
             totalPages: result.data.totalPages || 1,
             currentPage: result.data.currentPage || 1,
+            isSelectAll: result.data.isSelectAll,
           },
         };
       } else if (planPolicyId) {
@@ -162,7 +170,10 @@ const SubscriberSelectionModal: React.FC<SubscriberSelectionModalProps> = ({
       return totalFetched < lastPage.length ? allPages.length : undefined;
     },
     enabled: open && (!!profileId || !!planPolicyId || !!appGroupId),
-    staleTime: 0, // Add stale time to prevent unnecessary refetches
+    staleTime: 0, // Data is immediately stale
+    gcTime: 0, // Don't cache data (was cacheTime in older versions)
+    refetchOnMount: "always", // Always refetch when component mounts
+    refetchOnWindowFocus: false, // Don't refetch on window focus
   });
 
   useEffect(() => {
@@ -184,6 +195,72 @@ const SubscriberSelectionModal: React.FC<SubscriberSelectionModalProps> = ({
     () => data?.pages.flatMap((page) => page?.subscribers || []) || [],
     [data]
   );
+
+  // Get isSelectAll from the first page (assuming it's consistent across pages)
+  const isSelectAll = useMemo(() => {
+    return data?.pages?.[0]?.isSelectAll;
+  }, [data]);
+
+  // Calculate select all checkbox state based on backend isSelectAll and current selections
+  const selectAllCheckboxState = useMemo(() => {
+    // If we're in a specific select mode, use that
+    if (selectAllMode === "all") {
+      return { checked: true, indeterminate: false };
+    }
+    if (selectAllMode === "removeAll") {
+      return { checked: false, indeterminate: false };
+    }
+
+    // If backend says all are selected and no local changes
+    if (isSelectAll === true && addedSubscribers.size === 0 && removedSubscribers.size === 0) {
+      return { checked: true, indeterminate: false };
+    }
+
+    // If backend says none are selected and no local changes
+    if (isSelectAll === false && addedSubscribers.size === 0 && removedSubscribers.size === 0) {
+      // Check if any individual items are selected to determine indeterminate state
+      const hasAnySelected = allSubscribers.some(sub => Boolean(sub.isAttached));
+      return { 
+        checked: false, 
+        indeterminate: hasAnySelected 
+      };
+    }
+
+    // If there are local changes, calculate based on current state
+    const hasAnyChanges = addedSubscribers.size > 0 || removedSubscribers.size > 0;
+    if (hasAnyChanges) {
+      // Calculate how many would be selected after applying changes
+      let selectedCount = 0;
+      allSubscribers.forEach(sub => {
+        const wasInitiallyAttached = Boolean(sub.isAttached);
+        const isAdded = addedSubscribers.has(Number(sub.id));
+        const isRemoved = removedSubscribers.has(Number(sub.id));
+        
+        const wouldBeSelected = (wasInitiallyAttached && !isRemoved) || (!wasInitiallyAttached && isAdded);
+        if (wouldBeSelected) selectedCount++;
+      });
+
+      if (selectedCount === 0) {
+        return { checked: false, indeterminate: false };
+      } else if (selectedCount === allSubscribers.length) {
+        return { checked: true, indeterminate: false };
+      } else {
+        return { checked: false, indeterminate: true };
+      }
+    }
+
+    // Default case based on backend isSelectAll
+    if (isSelectAll === true) {
+      return { checked: true, indeterminate: false };
+    } else {
+      // Check if any items are selected for indeterminate state
+      const hasAnySelected = allSubscribers.some(sub => Boolean(sub.isAttached));
+      return { 
+        checked: false, 
+        indeterminate: hasAnySelected 
+      };
+    }
+  }, [isSelectAll, selectAllMode, addedSubscribers, removedSubscribers, allSubscribers]);
 
   // Only create virtualizer when we have data and parentRef is ready
   const virtualizer = useVirtualizer({
@@ -352,11 +429,15 @@ const SubscriberSelectionModal: React.FC<SubscriberSelectionModalProps> = ({
     setRemovedSubscribers(new Set());
     setSelectAllMode("none");
     setIsInitialLoad(true);
+    
+    // Clear cache when closing to ensure fresh data on next open
+    queryClient.removeQueries({ queryKey });
+    
     onClose();
-  }, [onClose]);
+  }, [onClose, queryClient, queryKey]);
 
-  // Show loading state when data is being fetched
-  const showLoading = isLoading && allSubscribers.length === 0;
+  // Show loading state when data is being fetched - improved logic
+  const showLoading = isLoading;
 
   return (
     <CommonModal
@@ -431,13 +512,9 @@ const SubscriberSelectionModal: React.FC<SubscriberSelectionModalProps> = ({
                     label="Select All"
                     controlProps={{
                       onChange: (e) => handleSelectAll(e.target.checked),
-                      checked: selectAllMode === "all",
-                      indeterminate:
-                        (selectAllMode === "none" &&
-                        (addedSubscribers.size > 0 ||
-                          removedSubscribers.size > 0)) ||
-                        allSubscribers.some(sub => sub.isAttached) && 
-                        !allSubscribers.every(sub => sub.isAttached),
+                      checked: selectAllCheckboxState.checked,
+                      indeterminate: selectAllCheckboxState.indeterminate,
+                      disabled: showLoading, // Disable during loading
                     }}
                   />
                 </Box>
@@ -579,8 +656,7 @@ const SubscriberSelectionModal: React.FC<SubscriberSelectionModalProps> = ({
                               edge="start"
                               checked={isSelected}
                               tabIndex={-1}
-                              disableRipple
-                              onClick={(e) => e.stopPropagation()}
+                              // disableRipple
                             />
                           </ListItemIcon>
                           <ListItemText
