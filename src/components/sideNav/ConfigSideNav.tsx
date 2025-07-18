@@ -80,8 +80,8 @@ const ConfigSideNav = ({ open, setOpen }: ConfigSideNavProps) => {
     { path: "/plan-policy", title: "Plan Policy" },
     { path: "/profiles", title: "Profiles" },
     { path: "/dns-safe-search", title: "DNS Safe Search" },
-    { path: "/banner", title: "Banner" },
-    { path: "/http-redirect", title: "HTTP Redirect" },
+    // { path: "/banner", title: "Banner" },
+    // { path: "/http-redirect", title: "HTTP Redirect" },
     { path: "/http-enrichment", title: "HTTP Enrichment" },
   ];
 

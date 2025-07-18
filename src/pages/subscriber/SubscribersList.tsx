@@ -326,86 +326,86 @@ const SubscribersList = () => {
       sortable: false, // Disable sorting
       renderCell: (params: GridRenderCellParams<Subscriber, any, any, GridTreeNodeWithRender>) => params.row.country || "-",
     },
-    {
-      field: "activity",
-      headerName: "Activity",
-      flex: 1,
-      sortable: false,
-      renderCell: (params: GridRenderCellParams<Subscriber, any, any, GridTreeNodeWithRender>) => {
-        return (
-          <Box
-            sx={{
-              display: "flex",
-              alignItems: "center",
-              width: "100%",
-              height: "100%",
-              gap: "4px",
-            }}
-          >
-            <Box
-              sx={{
-                backgroundColor: "success.main",
-                borderRadius: "50%",
-                width: "12px",
-                height: "12px",
-              }}
-            />
-            <Link
-              to={`/subscriber-list/activities/${params.row.subscriberId}`}
-              style={{
-                fontWeight: 500,
-                color: theme.palette.info.main,
-              }}
-            >
-              Activity Logs
-            </Link>
-          </Box>
-        );
-      },
-    },
-    {
-      field: "actions",
-      headerName: "",
-      width: 150,
-      sortable: false, // Disable sorting
-      renderCell: (params: { row: Subscriber }) => (
-        <Box sx={{ height: "100%", display: "flex", alignItems: "center" }}>
-          <Stack direction="row" spacing={1}>
-            <Tooltip title="View IPs">
-              <IconButton
-                size="small"
-                onClick={() => handleViewSubscriberDetails(params.row)}
-              >
-                <SvgComponent
-                  icon="visibility"
-                  style={{
-                    fill: "currentcolor",
-                    width: "20px",
-                    height: "20px",
-                  }}
-                />
-              </IconButton>
-            </Tooltip>
-            <Tooltip title="Edit">
-              <IconButton
-                size="small"
-                onClick={() => handleEditSubscriber(params.row)}
-                disabled={!!ccsConfig?.ccsStatus}
-              >
-                <SvgComponent
-                  icon="edit"
-                  style={{
-                    fill: "currentcolor",
-                    width: "20px",
-                    height: "20px",
-                  }}
-                />
-              </IconButton>
-            </Tooltip>
-          </Stack>
-        </Box>
-      ),
-    },
+    // {
+    //   field: "activity",
+    //   headerName: "Activity",
+    //   flex: 1,
+    //   sortable: false,
+    //   renderCell: (params: GridRenderCellParams<Subscriber, any, any, GridTreeNodeWithRender>) => {
+    //     return (
+    //       <Box
+    //         sx={{
+    //           display: "flex",
+    //           alignItems: "center",
+    //           width: "100%",
+    //           height: "100%",
+    //           gap: "4px",
+    //         }}
+    //       >
+    //         <Box
+    //           sx={{
+    //             backgroundColor: "success.main",
+    //             borderRadius: "50%",
+    //             width: "12px",
+    //             height: "12px",
+    //           }}
+    //         />
+    //         <Link
+    //           to={`/subscriber-list/activities/${params.row.subscriberId}`}
+    //           style={{
+    //             fontWeight: 500,
+    //             color: theme.palette.info.main,
+    //           }}
+    //         >
+    //           Activity Logs
+    //         </Link>
+    //       </Box>
+    //     );
+    //   },
+    // },
+    // {
+    //   field: "actions",
+    //   headerName: "",
+    //   width: 150,
+    //   sortable: false, // Disable sorting
+    //   renderCell: (params: { row: Subscriber }) => (
+    //     <Box sx={{ height: "100%", display: "flex", alignItems: "center" }}>
+    //       <Stack direction="row" spacing={1}>
+    //         <Tooltip title="View IPs">
+    //           <IconButton
+    //             size="small"
+    //             onClick={() => handleViewSubscriberDetails(params.row)}
+    //           >
+    //             <SvgComponent
+    //               icon="visibility"
+    //               style={{
+    //                 fill: "currentcolor",
+    //                 width: "20px",
+    //                 height: "20px",
+    //               }}
+    //             />
+    //           </IconButton>
+    //         </Tooltip>
+    //         <Tooltip title="Edit">
+    //           <IconButton
+    //             size="small"
+    //             onClick={() => handleEditSubscriber(params.row)}
+    //             disabled={!!ccsConfig?.ccsStatus}
+    //           >
+    //             <SvgComponent
+    //               icon="edit"
+    //               style={{
+    //                 fill: "currentcolor",
+    //                 width: "20px",
+    //                 height: "20px",
+    //               }}
+    //             />
+    //           </IconButton>
+    //         </Tooltip>
+    //       </Stack>
+    //     </Box>
+    //   ),
+    // },
   ];
 
   // Handle search input change
@@ -493,7 +493,7 @@ const SubscribersList = () => {
               </Typography>
             </Box>
           </Box>
-          <Box
+          {/* <Box
             sx={{
               display: "flex",
               alignItems: "center",
@@ -507,7 +507,7 @@ const SubscribersList = () => {
               handleOnclick={handleAddSubscriber}
               disabled={!!ccsConfig?.ccsStatus}
             />
-          </Box>
+          </Box> */}
         </Paper>
         <Stack sx={{ flex: 1, gap: "8px",overflowY:"auto" }}>
           <Box sx={{ padding: "3px 6px" }}>
@@ -535,7 +535,7 @@ const SubscribersList = () => {
                   }}
                 />
               </Box>
-              <Tooltip
+              {/* <Tooltip
                 title={
                   selectedRows.length === 0
                     ? "Select subscribers to delete"
@@ -553,7 +553,7 @@ const SubscribersList = () => {
                     handleOnclick={handleOpenDeleteModal}
                   />
                 </span>
-              </Tooltip>
+              </Tooltip> */}
             </Paper>
           </Box>
 
@@ -574,7 +574,7 @@ const SubscribersList = () => {
                 rowsPerPage: rowsPerPage,
                 onRowsPerPageChange: handleRowsPerPageChange,
               }}
-              checkboxSelection
+              checkboxSelection={false}
               getRowId={(row) => row?.subscriberId || ''}
               onRowSelectionModelChange={(newSelectionModel) => {
                 handleSelectionChange(newSelectionModel as string[]);
