@@ -50,7 +50,7 @@ import { inputWidth } from "../../utils/constants";
 import CustomOutlinedInput from "../../components/OutlinedInput";
 import { Pattern } from "../../utils/patternEnum";
 import { useToast } from "../../components/snackBar/SnackBarComponent";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 
 const SectionPanel = ({
   title,
@@ -180,6 +180,7 @@ type Props = {
 
 const CreateAppGroupRateLimit = ({onSuccess}: Props) => {
   const theme = useTheme();
+  const navigate = useNavigate();
   const {showToast} = useToast();
   const location = useLocation();
   const id = location.state?.id;
@@ -439,6 +440,9 @@ const CreateAppGroupRateLimit = ({onSuccess}: Props) => {
     mutationFn:(payload:getAppGroupRateLimitPayload)=>createAppGroupRateLimit(payload),
     onSuccess:(data)=>{
       showToast(data.message || "App Group Rate Limit created successfully","success");
+      if (id){
+        navigate(-1);
+      }
       onSuccess();
     },
     onError:(error:any)=>{
