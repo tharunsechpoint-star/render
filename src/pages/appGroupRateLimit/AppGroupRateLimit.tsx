@@ -243,7 +243,6 @@ const AppGroupRateLimit = (props: Props) => {
 
   const handleSuccess = () => {
     setOpenCreateModal(false);
-    navigate(-1);
     refetch();
   };
 
