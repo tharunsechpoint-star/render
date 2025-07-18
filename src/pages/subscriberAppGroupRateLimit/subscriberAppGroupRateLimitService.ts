@@ -112,7 +112,7 @@ export const deleteSubAppGrpRateLimit = (
   if (payload.subscriberIds) {
     url += `&subscriberIds=${payload.subscriberIds.join(",")}`;
   }
-  const method = HttpMethod.GET;
+  const method = HttpMethod.DELETE;
   return makeApiCall(url, method);
 };
 

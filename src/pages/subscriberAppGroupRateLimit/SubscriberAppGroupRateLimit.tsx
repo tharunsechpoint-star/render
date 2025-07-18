@@ -23,14 +23,14 @@ import EditSubscriberAppGroupRateLimit from "./EditSubscriberAppGroupRateLimit";
 import { useCcsConfig } from "../../hooks/useCcsConfig";
 import SomethingWentWrong from "../../components/SomethingWentWrong";
 import type { deleteSubAppGrpRateLimitPayload } from "./subscriberAppGroupRateLimit.interface";
+import ConfirmModal from "../../components/ConfirmModal";
 
 const SubscriberAppGroupRateLimit = () => {
   const { showToast } = useToast();
   const theme = useTheme();
   const [searchSubscriber, setSearchSubscriber] = useState("");
-  const [debouncedSearchSubscriber, setDebouncedSearchSubscriber] = useState(
-    ""
-  );
+  const [debouncedSearchSubscriber, setDebouncedSearchSubscriber] =
+    useState("");
   const [openDetailDrawer, setOpenDetailDrawer] = useState<{
     open: boolean;
     id: number | undefined;
@@ -60,18 +60,15 @@ const SubscriberAppGroupRateLimit = () => {
   } = useCcsConfig();
 
   // Use custom selection hook for better performance
-  const {
-    selectedCount,
-    setSelection,
-    getSelectedArray,
-    clearAll,
-  } = useSelectionManager<string>();
+  const { selectedCount, setSelection, getSelectedArray, clearAll } =
+    useSelectionManager<string>();
 
   // Use transitions for smoother updates
   const [isPending, startTransition] = useTransition();
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(30);
   const [openCreateModal, setOpenCreateModal] = useState(false);
+  const [openConfirmModal, setOpenConfirmModal] = useState(false);
 
   const { data, isLoading, refetch, isSuccess, isError } = useQuery({
     queryKey: [
@@ -224,14 +221,14 @@ const SubscriberAppGroupRateLimit = () => {
   const { mutateAsync: deleteSubAppGrpRateLimitMutation } = useMutation({
     mutationKey: ["deleteSubAppGrpRateLimit"],
     mutationFn: (payload: deleteSubAppGrpRateLimitPayload) =>
-      deleteSubAppGrpRateLimit(
-        payload
-      ),
+      deleteSubAppGrpRateLimit(payload),
     onSuccess: (data) => {
+      setOpenConfirmModal(false);
       showToast(data.message, "success");
       refetch();
     },
     onError: (error: any) => {
+      setOpenConfirmModal(false);
       showToast(
         error.response?.data.message ?? "Something went wrong",
         "error"
@@ -239,20 +236,39 @@ const SubscriberAppGroupRateLimit = () => {
     },
   });
 
+  const handleDelete = () => {
+    const selectedIds = getSelectedArray();
+    deleteSubAppGrpRateLimitMutation({
+      subscriberIds:
+        getSelectedArray().length === allSubscriberAppGroupRateLimit.length
+          ? []
+          : selectedIds.map((id) => Number(id)),
+      selectAllSubscribers:
+        getSelectedArray().length === allSubscriberAppGroupRateLimit.length,
+    });
+    console.log("Deleting rows:", selectedIds);
+    // Add your delete logic here
+    // After deletion, clear selection
+    clearAll();
+  };
+
   const handleRetry = () => {
     setApiFailed(true);
     refetch();
     refetchCcs();
   };
 
-  useEffect(()=>{
-    if(isSuccess && ccsSuccess){
+  useEffect(() => {
+    if (isSuccess && ccsSuccess) {
       setApiFailed(false);
     }
-  },[isSuccess,ccsSuccess])
+  }, [isSuccess, ccsSuccess]);
 
   return apiFailed || ccsError || isError ? (
-    <SomethingWentWrong onRetry={handleRetry} isLoading={isLoading || ccsLoading}/>
+    <SomethingWentWrong
+      onRetry={handleRetry}
+      isLoading={isLoading || ccsLoading}
+    />
   ) : (
     <Stack
       sx={{
@@ -281,9 +297,13 @@ const SubscriberAppGroupRateLimit = () => {
         >
           Subscriber App Group Rate Limit
         </Typography>
-        {!ccsConfig?.ccsStatus &&  
-          <HeaderBtn title="Create" icon={"add_circle"} handleOnclick={() => setOpenCreateModal(true)}/>
-        }
+        {!ccsConfig?.ccsStatus && (
+          <HeaderBtn
+            title="Create"
+            icon={"add_circle"}
+            handleOnclick={() => setOpenCreateModal(true)}
+          />
+        )}
       </Paper>
       <Stack sx={{ flex: 1, overflowY: "auto" }}>
         <Box sx={{ paddingX: 1 }}>
@@ -311,35 +331,20 @@ const SubscriberAppGroupRateLimit = () => {
                 debouncedState("", setDebouncedSearchSubscriber);
               }}
             />
-            {
-              !ccsConfig?.ccsStatus &&
+            {!ccsConfig?.ccsStatus && (
               <Box>
                 <HeaderBtn
                   title="Delete"
                   icon="delete"
-                color={"error"}
-                disabled={selectedCount === 0}
-                handleOnclick={() => {
-                  // Access selected rows from hook
-                  const selectedIds = getSelectedArray();
-                  deleteSubAppGrpRateLimitMutation(
-                    {
-                      subscriberIds: getSelectedArray().length ===
-                        allSubscriberAppGroupRateLimit.length
-                        ? []
-                        : selectedIds.map((id) => Number(id)),
-                      selectAllSubscribers: getSelectedArray().length ===
-                        allSubscriberAppGroupRateLimit.length
-                    }
-                  );
-                  console.log("Deleting rows:", selectedIds);
-                  // Add your delete logic here
-                  // After deletion, clear selection
-                  clearAll();
-                }}
-              />
-            </Box>
-          }
+                  color={"error"}
+                  disabled={selectedCount === 0}
+                  handleOnclick={() => {
+                    // Access selected rows from hook
+                    setOpenConfirmModal(true);
+                  }}
+                />
+              </Box>
+            )}
           </Paper>
         </Box>
         <Stack sx={{ flex: 1, position: "relative", overflowY: "auto" }}>
@@ -358,7 +363,7 @@ const SubscriberAppGroupRateLimit = () => {
             columns={columns}
             rows={allSubscriberAppGroupRateLimit}
             loading={isLoading || isPending}
-            checkboxSelection = {!ccsConfig?.ccsStatus}
+            checkboxSelection={!ccsConfig?.ccsStatus}
             getRowId={(row) => row.id}
             rowSelectionModel={getSelectedArray()}
             onRowSelectionModelChange={(newSelectionModel) => {
@@ -405,12 +410,12 @@ const SubscriberAppGroupRateLimit = () => {
         mediumWidth
         drawerOpen={openEditModal.open}
         title={`Edit App Group Mapping: ${openEditModal.subscriberId}`}
-        handleDrawerClose={() =>{
+        handleDrawerClose={() => {
           setOpenEditModal({
             open: false,
             id: undefined,
             subscriberId: undefined,
-          })
+          });
           refetch();
         }}
         content={
@@ -436,6 +441,16 @@ const SubscriberAppGroupRateLimit = () => {
             <DetailesPage subscriberId={openDetailDrawer.id ?? 0} />
           </Stack>
         }
+      />
+      <ConfirmModal
+        open={openConfirmModal}
+        handleModalClose={() => setOpenConfirmModal(false)}
+        headerTitle="Confirm Action"
+        headerSubText="Are you sure you want to delete selected subscribers?"
+        btnTitle="Delete"
+        color="error"
+        btnColor="error"
+        handleOperation={handleDelete}
       />
     </Stack>
   );
