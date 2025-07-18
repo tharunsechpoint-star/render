@@ -28,6 +28,7 @@ export interface SubscriberListResponse {
   length: number;
   totalPages: number;
   currentPage: number;
+  isSelectAll: boolean;
 }
 
 export interface UpdateSubscriberProfilePayload {

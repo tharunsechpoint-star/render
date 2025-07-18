@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "vite --port 3000 --mode localdev",
+    "start": "tsc && vite --port 3000 --mode localdev ",
     "build": "tsc && vite build",
     "serve": "vite preview",
     "test": "vitest run",
