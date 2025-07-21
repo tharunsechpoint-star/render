@@ -119,14 +119,11 @@ const LoginBody = () => {
             sx={{ zIndex: 1, gap: "24px" }}
           >
             <img
-              src={"/sechpoint_logo.png"}
+              src={"/logo_login.svg"}
               alt=""
-              width={"100px"}
-              height={"fit-content"}
-              style={{
-                objectFit: "contain",
-                transform: "scale(2.6)",
-              }}
+              width={"300px"}
+              height={"100px"}
+              style={{ objectFit: "contain" }}
             />
             <Stack
               direction={"column"}
