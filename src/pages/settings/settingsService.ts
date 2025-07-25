@@ -9,6 +9,7 @@ const base_url = SERVICE_URL.BASE_URL;
 
 export const getCcsConfig = async (): Promise<ccsConfig> => {
   const url = base_url + "/ccs/";
+
   const method = HttpMethod.GET;
   const data: { result: ccsConfig } = await makeApiCall(url, method);
   return data.result;
