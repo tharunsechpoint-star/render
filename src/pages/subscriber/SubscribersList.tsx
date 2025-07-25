@@ -592,7 +592,7 @@ const SubscribersList = () => {
                         title="ADD SUBSCRIBER"
                         icon="add"
                         handleOnclick={handleAddSubscriber}
-                        disabled={!!ccsConfig?.ccsStatus}
+                        disabled={true}
                       />
                     }
                   />
