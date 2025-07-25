@@ -1,18 +1,27 @@
 import { Fragment, useCallback, useEffect, useState } from "react";
 import type { JSX } from "react";
+import { useNavigate } from "react-router-dom";
 import { Main } from "../../components/buttons/drawer/InnerDrawer";
+import CloseIcon from '@mui/icons-material/Close';
 import {
   Box,
+  Button,
+  Chip,
   Divider,
   FormControl,
   FormHelperText,
   IconButton,
+  InputLabel,
+  Link,
+  MenuItem,
   Paper,
+  Select,
   Skeleton,
   Tooltip,
   Typography,
   useTheme,
 } from "@mui/material";
+import DeleteConfirmModal from "../../components/DeleteConfirmModal";
 import type { IconButtonProps } from "@mui/material";
 import SvgComponent from "../../components/SvgComponent";
 import type { IconName } from "../../utils/types";
@@ -36,6 +45,7 @@ import type {
   InterfaceListResponse,
 } from "../interfaces/physical/interfaceInterfaces";
 import { getInterfaces } from "../interfaces/physical/physicalInterfaceService";
+import SystemConfigNoGms from "./SystemConfigNoGms";
 
 interface TypoProps {
   title: string;
@@ -46,7 +56,7 @@ interface TypoProps {
   isLoading?: boolean;
 }
 
-const TypoField = ({
+export const TypoField = ({
   title,
   value,
   showEdit = false,
@@ -162,6 +172,7 @@ const ParentBoxComponent = ({
   editTooltipTitle,
 }: ParentBoxComponentProps) => {
   const theme = useTheme();
+
   return (
     <Box
       sx={{
@@ -297,7 +308,12 @@ const SettingsView = (props: Props) => {
   const [openConfiguration, setOpenConfiguration] = useState<boolean>(false);
   const [apiFailed, setApiFailed] = useState(false);
   const [openHostName, setOpenHostName] = useState<boolean>(false);
-  const [openConfirmDelete, setOpenConfirmDelete] = useState<boolean>(false);
+  const [openConfirmDelete, setOpenConfirmDelete] = useState(false);
+  const [deviceIdInput, setDeviceIdInput] = useState("");
+  const [isDeviceIdValid, setIsDeviceIdValid] = useState(false);
+
+
+
   const [hostName, setHostName] = useState<string>("");
   const [location, setLocation] = useState<string>("");
   const [primaryIp, setPrimaryIp] = useState<string>("");
@@ -374,6 +390,11 @@ const SettingsView = (props: Props) => {
       setApiFailed(false);
     }
   }, [isError, isInterfaceError]);
+
+  useEffect(() => {
+    setIsDeviceIdValid(deviceIdInput === ccsConfig?.aigId);
+  }, [deviceIdInput, ccsConfig?.aigId]);
+
   const handleRetryCcs = useCallback(async () => {
     setApiFailed(true); // ✅ Reset state before retrying
     await refetch();
@@ -398,11 +419,23 @@ const SettingsView = (props: Props) => {
     setLocation(_location);
   };
 
-  const validateIp = (ip: string, type?: "interfaceIPv4"): string => {
-    const ipRegex = new RegExp(Pattern.SCTPIP);
-    if (!ipRegex.test(ip)) return "Please enter a valid IP";
+  const validateIp = (ip: string, type?: "interfaceIPv4" | "interfaceIPv6"): string => {
+    // IPv4 regex pattern
+    const ipv4Regex = new RegExp(Pattern.SCTPIP);
 
-    if (type === "interfaceIPv4") {
+    // IPv6 regex pattern (comprehensive)
+    const ipv6Regex = /^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:)|fe80:(:[0-9a-fA-F]{0,4}){0,4}%[0-9a-zA-Z]+|::(ffff(:0{1,4})?:)?((25[0-5]|(2[0-4]|1?[0-9])?[0-9])\.){3}(25[0-5]|(2[0-4]|1?[0-9])?[0-9])|([0-9a-fA-F]{1,4}:){1,4}:((25[0-5]|(2[0-4]|1?[0-9])?[0-9])\.){3}(25[0-5]|(2[0-4]|1?[0-9])?[0-9]))$/;
+
+    // Check if it's a valid IPv4 or IPv6
+    const isValidIPv4 = ipv4Regex.test(ip);
+    const isValidIPv6 = ipv6Regex.test(ip);
+
+    if (!isValidIPv4 && !isValidIPv6) {
+      return "Please enter a valid IPv4 or IPv6 address";
+    }
+
+    // Handle interface validation for IPv4
+    if (type === "interfaceIPv4" && isValidIPv4) {
       const validPrefixes = globalInterfaces
         .map(intf => intf.ipv4Address)
         .filter(Boolean)
@@ -413,9 +446,24 @@ const SettingsView = (props: Props) => {
       }
     }
 
+    // Handle interface validation for IPv6
+    if (type === "interfaceIPv6" && isValidIPv6) {
+      const validPrefixes = globalInterfaces
+        .map(intf => intf.ipv6Address)
+        .filter(Boolean)
+        .map(ip => {
+          // Extract the first 4 groups (64-bit prefix) for IPv6
+          const groups = ip!.split(":");
+          return groups.slice(0, 4).join(":");
+        });
+
+      if (!validPrefixes.some(prefix => ip.startsWith(prefix + ":"))) {
+        return `IPv6 should start with one of: ${[...new Set(validPrefixes)].join(", ")}:xxxx:xxxx:xxxx:xxxx`;
+      }
+    }
+
     return "";
   };
-
   const handleAutoCopyMasterChange = (
     e: any,
     setMasterValue: React.Dispatch<React.SetStateAction<string>>,
@@ -424,6 +472,7 @@ const SettingsView = (props: Props) => {
     setSlaveValue: React.Dispatch<React.SetStateAction<string>>
   ) => {
     const value = e.target.value;
+    console.log("checkBalu", value);
     setMasterValue(value)
 
     const err = validateIp(value);
@@ -644,6 +693,27 @@ const SettingsView = (props: Props) => {
   const isIpv4Available = globalInterfaces.some(
     (item) => item.ipv4Address !== null && item.ipv4Address !== ""
   );
+  // Helper function to get the appropriate IP address with IPv4 precedence
+  const getDisplayIP = (iface: any) => {
+    if (iface.ipv4Address) {
+      return iface.ipv4Address;
+    }
+    if (iface.ipv6Address) {
+      return iface.ipv6Address;
+    }
+    return null;
+  };
+
+  // Helper function to get IP type for display
+  const getIPType = (iface: any) => {
+    if (iface.ipv4Address) {
+      return 'IPv4';
+    }
+    if (iface.ipv6Address) {
+      return 'IPv6';
+    }
+    return '';
+  };
   console.log(isIpv4Available);
   return apiFailed || isError || isInterfaceError ? (
     <SomethingWentWrong onRetry={handleRetryCcs} isLoading={isLoading} />
@@ -758,339 +828,356 @@ const SettingsView = (props: Props) => {
                 </Box>
               }
             />
-            <ParentBoxComponent
-              editButtonProps={{
-                disabled:
-                  ccsConfig?.hostname !== null &&
-                    ccsConfig?.location !== null &&
-                    ccsConfig?.location !== "" &&
-                    ccsConfig?.primaryCcsMgmtIp === null &&
-                    isIpv4Available
-                    ? false
-                    : true,
-              }}
-              editTooltipTitle={
-                ccsConfig?.hostname === null && ccsConfig?.location === null
-                  ? "Please Enter hostname and location"
-                  : isIpv4Available
-                    ? ""
-                    : "Please add an IP to ur interface"
-              }
-              handleEdit={() => {
-                const isValid = Boolean(
-                  ccsConfig?.hostname !== null &&
-                  ccsConfig?.location !== null &&
-                  ccsConfig?.primaryCcsMgmtIp === null
-                );
-                if (isValid) {
-                  handleOpenConfiguration();
-                } else {
-                  return;
+            {!isIpv4Available ? (
+              <SystemConfigNoGms ccsConfig={ccsConfig} />
+            ) : (
+              <ParentBoxComponent
+                editButtonProps={{
+                  disabled:
+                    ccsConfig?.hostname !== null &&
+                      ccsConfig?.location !== null &&
+                      ccsConfig?.location !== "" &&
+                      ccsConfig?.primaryCcsMgmtIp === null &&
+                      isIpv4Available
+                      ? false
+                      : true,
+                }}
+                editTooltipTitle={
+                  ccsConfig?.hostname === null && ccsConfig?.location === null
+                    ? "Please Enter hostname and location"
+                    : isIpv4Available
+                      ? ""
+                      : "Please add an IP to ur interface"
                 }
-              }}
-              headerTitle="System Configuration"
-              showActive
-              // showDelete={ccsConfig?.ccsStatus}
-              showDelete={!!ccsConfig?.primaryCcsMgmtIp}
-              handleDelete={handleOpenDeleteConfig}
-              isCcsConnected={ccsConfig?.ccsStatus}
-              childComponent={
-                <Box
-                  sx={{
-                    display: "flex",
-                    padding: "0px 12px",
-                  }}
-                >
+                handleEdit={() => {
+                  const isValid = Boolean(
+                    ccsConfig?.hostname !== null &&
+                    ccsConfig?.location !== null &&
+                    ccsConfig?.primaryCcsMgmtIp === null
+                  );
+                  if (isValid) {
+                    handleOpenConfiguration();
+                  } else {
+                    return;
+                  }
+                }}
+                headerTitle="System Configuration"
+                showActive
+                // showDelete={!!ccsConfig?.primaryCcsMgmtIp}
+                showDelete={false}
+                handleDelete={handleOpenDeleteConfig}
+                isCcsConnected={ccsConfig?.ccsStatus}
+                childComponent={
                   <Box
                     sx={{
-                      flex: 1,
                       display: "flex",
-                      flexDirection: "column",
-                      padding: "0px 12px 12px 12px",
-                      gap: "6px",
+                      padding: "0px 12px",
                     }}
                   >
                     <Box
                       sx={{
-                        padding: "8px 16px",
-                        display: "flex",
-                        alignItems: "center",
-                        gap: "12px",
-                        borderBottom: "1px solid #EAECF0",
-                        color: "text.secondary",
-                      }}
-                    >
-                      <SvgComponent
-                        icon={"manufacturing"}
-                        style={{ fill: "currentcolor" }}
-                      />
-                      <Typography
-                        sx={{
-                          fontSize: "16px",
-                          fontWeight: 600,
-                          lineHeight: "30px",
-                          color: "#464646",
-                        }}
-                      >
-                        CCS Configuration
-                      </Typography>
-                      <Box sx={{ marginLeft: "auto" }}>
-                        {ccsConfig && (
-                          <ConnectServer
-                            deviceInfo={ccsConfig}
-                            getApiData={refetch}
-                          />
-                        )}
-                      </Box>
-                    </Box>
-                    <Box
-                      sx={{
-                        width: "100%",
-                        display: "flex",
-                      }}
-                    >
-                      <Box
-                        sx={{
-                          width: "100%",
-                          display: "flex",
-                          flexDirection: "column",
-                          gap: "24px",
-                        }}
-                      >
-                        <Box
-                          sx={{
-                            flex: 1,
-                            padding: "8px 16px",
-                            display: "flex",
-                            alignItems: "center",
-                            gap: "12px",
-                            borderBottom: "1px solid #EAECF0",
-                            color: "text.secondary",
-                          }}
-                        >
-                          <Typography
-                            sx={{
-                              fontSize: "16px",
-                              fontWeight: 600,
-                              lineHeight: "30px",
-                              color: "text.secondary",
-                            }}
-                          >
-                            Primary CCS
-                          </Typography>
-                        </Box>
-                        <Box
-                          sx={{
-                            display: "flex",
-                            flexDirection: "column",
-                            gap: "12px",
-                          }}
-                        >
-                          <TypoField
-                            title="Management IP"
-                            value={ccsConfig?.primaryCcsMgmtIp ?? "None"}
-                            isLoading={isLoading}
-                          />
-                          <TypoField
-                            title="Metadata IP"
-                            value={ccsConfig?.primaryCcsMetadataIp ?? "None"}
-                            isLoading={isLoading}
-                          />
-                        </Box>
-                      </Box>
-                      <Divider
-                        sx={{
-                          height: "100%",
-                          backgroundColor: theme.palette.divider,
-                          width: "1.5px",
-                          marginX: "16px",
-                        }}
-                      />
-                      <Box
-                        sx={{
-                          width: "100%",
-                          display: "flex",
-                          flexDirection: "column",
-                          gap: "24px",
-                        }}
-                      >
-                        <Box
-                          sx={{
-                            flex: 1,
-                            padding: "8px 16px",
-                            display: "flex",
-                            alignItems: "center",
-                            gap: "12px",
-                            borderBottom: "1px solid #EAECF0",
-                            color: "text.secondary",
-                          }}
-                        >
-                          <Typography
-                            sx={{
-                              fontSize: "16px",
-                              fontWeight: 600,
-                              lineHeight: "30px",
-                              color: "text.secondary",
-                            }}
-                          >
-                            Secondary CCS
-                          </Typography>
-                        </Box>
-                        <Box
-                          sx={{
-                            display: "flex",
-                            flexDirection: "column",
-                            gap: "12px",
-                          }}
-                        >
-                          <TypoField
-                            title="Management IP"
-                            value={ccsConfig?.secondaryCcsMgmtIp ?? "None"}
-                            isLoading={isLoading}
-                          />
-                          <TypoField
-                            title="Metadata IP"
-                            value={ccsConfig?.secondaryCcsMetadataIp ?? "None"}
-                            isLoading={isLoading}
-                          />
-                        </Box>
-                      </Box>
-                    </Box>
-                  </Box>
-                  <Divider
-                    sx={{
-                      height: "100%",
-                      width: "1px",
-                      backgroundColor: "#EAECF0",
-                    }}
-                    variant="middle"
-                  />
-                  <Box
-                    sx={{
-                      flex: 1,
-                      display: "flex",
-                      flexDirection: "column",
-                      padding: "0px 12px 12px 12px",
-                      gap: "6px",
-                    }}
-                  >
-                    <Box
-                      sx={{
-                        padding: "8px 16px",
-                        display: "flex",
-                        alignItems: "center",
-                        gap: "12px",
-                        borderBottom: "1px solid #EAECF0",
-                        color: "text.secondary",
-                      }}
-                    >
-                      <SvgComponent
-                        icon={"manufacturing"}
-                        style={{ fill: "currentcolor" }}
-                      />
-                      <Typography
-                        sx={{
-                          fontSize: "16px",
-                          fontWeight: 600,
-                          lineHeight: "30px",
-                          color: "#464646",
-                        }}
-                      >
-                        AIG Configuration
-                      </Typography>
-                    </Box>
-                    <Box
-                      sx={{
+                        flex: 1,
                         display: "flex",
                         flexDirection: "column",
-                        gap: "12px",
+                        padding: "0px 12px 12px 12px",
+                        gap: "6px",
                       }}
                     >
                       <Box
                         sx={{
+                          padding: "8px 16px",
                           display: "flex",
-                          gap: "12px",
                           alignItems: "center",
+                          gap: "12px",
+                          borderBottom: "1px solid #EAECF0",
+                          color: "text.secondary",
                         }}
                       >
-                        <TypoField
-                          title="Management IP-1"
-                          value={ccsConfig?.mgmtIpFirst ?? "None"}
-                          isLoading={isLoading}
+                        <SvgComponent
+                          icon={"manufacturing"}
+                          style={{ fill: "currentcolor" }}
                         />
-                        <TypoField
-                          title="Management IP-2"
-                          value={ccsConfig?.mgmtIpSecond ?? "None"}
-                          isLoading={isLoading}
+                        <Typography
+                          sx={{
+                            fontSize: "16px",
+                            fontWeight: 600,
+                            lineHeight: "30px",
+                            color: "#464646",
+                          }}
+                        >
+                          CCS Configuration
+                        </Typography>
+                        <Box sx={{ marginLeft: "auto" }}>
+                          {ccsConfig && (
+                            <ConnectServer
+                              deviceInfo={ccsConfig}
+                              getApiData={refetch}
+                            />
+                          )}
+                        </Box>
+                      </Box>
+                      <Box
+                        sx={{
+                          width: "100%",
+                          display: "flex",
+                        }}
+                      >
+                        <Box
+                          sx={{
+                            width: "100%",
+                            display: "flex",
+                            flexDirection: "column",
+                            gap: "24px",
+                          }}
+                        >
+                          <Box
+                            sx={{
+                              flex: 1,
+                              padding: "8px 16px",
+                              display: "flex",
+                              alignItems: "center",
+                              gap: "12px",
+                              borderBottom: "1px solid #EAECF0",
+                              color: "text.secondary",
+                            }}
+                          >
+                            <Typography
+                              sx={{
+                                fontSize: "16px",
+                                fontWeight: 600,
+                                lineHeight: "30px",
+                                color: "text.secondary",
+                              }}
+                            >
+                              Primary CCS
+                            </Typography>
+                          </Box>
+                          <Box
+                            sx={{
+                              display: "flex",
+                              flexDirection: "column",
+                              gap: "12px",
+                            }}
+                          >
+                            <TypoField
+                              title="Management IP"
+                              value={ccsConfig?.primaryCcsMgmtIp ?? "None"}
+                              isLoading={isLoading}
+                            />
+                            <TypoField
+                              title="Metadata IP"
+                              value={ccsConfig?.primaryCcsMetadataIp ?? "None"}
+                              isLoading={isLoading}
+                            />
+                          </Box>
+                        </Box>
+                        <Divider
+                          sx={{
+                            height: "100%",
+                            backgroundColor: theme.palette.divider,
+                            width: "1.5px",
+                            marginX: "16px",
+                          }}
                         />
+                        <Box
+                          sx={{
+                            width: "100%",
+                            display: "flex",
+                            flexDirection: "column",
+                            gap: "24px",
+                          }}
+                        >
+                          <Box
+                            sx={{
+                              flex: 1,
+                              padding: "8px 16px",
+                              display: "flex",
+                              alignItems: "center",
+                              gap: "12px",
+                              borderBottom: "1px solid #EAECF0",
+                              color: "text.secondary",
+                            }}
+                          >
+                            <Typography
+                              sx={{
+                                fontSize: "16px",
+                                fontWeight: 600,
+                                lineHeight: "30px",
+                                color: "text.secondary",
+                              }}
+                            >
+                              Secondary CCS
+                            </Typography>
+                          </Box>
+                          <Box
+                            sx={{
+                              display: "flex",
+                              flexDirection: "column",
+                              gap: "12px",
+                            }}
+                          >
+                            <TypoField
+                              title="Management IP"
+                              value={ccsConfig?.secondaryCcsMgmtIp ?? "None"}
+                              isLoading={isLoading}
+                            />
+                            <TypoField
+                              title="Metadata IP"
+                              value={ccsConfig?.secondaryCcsMetadataIp ?? "None"}
+                              isLoading={isLoading}
+                            />
+                          </Box>
+                        </Box>
+                      </Box>
+                    </Box>
+                    <Divider
+                      sx={{
+                        height: "100%",
+                        width: "1px",
+                        backgroundColor: "#EAECF0",
+                      }}
+                      variant="middle"
+                    />
+                    <Box
+                      sx={{
+                        flex: 1,
+                        display: "flex",
+                        flexDirection: "column",
+                        padding: "0px 12px 12px 12px",
+                        gap: "6px",
+                      }}
+                    >
+                      <Box
+                        sx={{
+                          padding: "8px 16px",
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "12px",
+                          borderBottom: "1px solid #EAECF0",
+                          color: "text.secondary",
+                        }}
+                      >
+                        <SvgComponent
+                          icon={"manufacturing"}
+                          style={{ fill: "currentcolor" }}
+                        />
+                        <Typography
+                          sx={{
+                            fontSize: "16px",
+                            fontWeight: 600,
+                            lineHeight: "30px",
+                            color: "#464646",
+                          }}
+                        >
+                          AIG Configuration
+                        </Typography>
                       </Box>
                       <Box
                         sx={{
                           display: "flex",
+                          flexDirection: "column",
                           gap: "12px",
-                          alignItems: "center",
                         }}
                       >
-                        <TypoField
-                          title="Metadata IP-1"
-                          value={ccsConfig?.metadataIpFirst ?? "None"}
-                          isLoading={isLoading}
-                        />
-                        <TypoField
-                          title="Metadata IP-2"
-                          value={ccsConfig?.metadataIpSecond ?? "None"}
-                          isLoading={isLoading}
-                        />
-                      </Box>
-                      <Box
-                        sx={{
-                          display: "flex",
-                          gap: "12px",
-                          alignItems: "center",
-                        }}
-                      >
-                        <TypoField
-                          title="Metadata Low Port"
-                          value={ccsConfig?.ipdrLowPort ?? "None"}
-                          isLoading={isLoading}
-                        />
-                        <TypoField
-                          title="Metadata High Port"
-                          value={ccsConfig?.ipdrHighPort ?? "None"}
-                          isLoading={isLoading}
-                        />
+                        <Box
+                          sx={{
+                            display: "flex",
+                            gap: "12px",
+                            alignItems: "center",
+                          }}
+                        >
+                          <TypoField
+                            title="Management IP-1"
+                            value={ccsConfig?.mgmtIpFirst ?? "None"}
+                            isLoading={isLoading}
+                          />
+                          <TypoField
+                            title="Management IP-2"
+                            value={ccsConfig?.mgmtIpSecond ?? "None"}
+                            isLoading={isLoading}
+                          />
+                        </Box>
+                        <Box
+                          sx={{
+                            display: "flex",
+                            gap: "12px",
+                            alignItems: "center",
+                          }}
+                        >
+                          <TypoField
+                            title="Metadata IP-1"
+                            value={ccsConfig?.metadataIpFirst ?? "None"}
+                            isLoading={isLoading}
+                          />
+                          <TypoField
+                            title="Metadata IP-2"
+                            value={ccsConfig?.metadataIpSecond ?? "None"}
+                            isLoading={isLoading}
+                          />
+                        </Box>
+                        <Box
+                          sx={{
+                            display: "flex",
+                            gap: "12px",
+                            alignItems: "center",
+                          }}
+                        >
+                          <TypoField
+                            title="Metadata Low Port"
+                            value={ccsConfig?.ipdrLowPort ?? "None"}
+                            isLoading={isLoading}
+                          />
+                          <TypoField
+                            title="Metadata High Port"
+                            value={ccsConfig?.ipdrHighPort ?? "None"}
+                            isLoading={isLoading}
+                          />
+                        </Box>
                       </Box>
                     </Box>
                   </Box>
-                </Box>
-              }
-            />
-            {/* <ParentBoxComponent
-              headerTitle="Time Settings"
-              headerIcon="alarm"
-              showEdit
-              childComponent={
-                <Box
+                }
+              />
+            )}
+            {ccsConfig?.primaryCcsMgmtIp && (
+              <Box
+                sx={{
+                  backgroundColor: "background.paper",
+                  boxShadow: theme.customShadows.md,
+                  borderRadius: "8px",
+                  marginBottom: 2,
+                  padding: 2,
+                  minWidth: 500,
+                }}
+              >
+                <Button
+                  variant="contained"
+                  onClick={handleOpenDeleteConfig}
+                  startIcon={
+                    <SvgComponent
+                      icon="delete"
+                      style={{
+                        fill: '#fff',
+                        width: '16px',
+                        height: '16px',
+                      }}
+                    />
+                  }
                   sx={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "16px",
-                    padding: "10px 16px",
+                    color: '#fff',
+                    borderColor: '#D92D20',
+                    textTransform: 'none',
+                    fontSize: '14px',
+                    fontWeight: 600,
+                    lineHeight: '20px',
+                    padding: '10px 16px',
+                    borderRadius: '8px',
                   }}
                 >
-                  <Typography
-                    variant="h1"
-                    sx={{
-                      fontSize: "16px",
-                      fontWeight: 600,
-                      color: "text.secondary",
-                    }}
-                  >
-                    Date & Time
-                  </Typography>
-                </Box>
-              }
-            /> */}
+                  Deregister
+                </Button>
+              </Box>
+            )}
           </Box>
         </Box>
       </Box>
@@ -1103,8 +1190,8 @@ const SettingsView = (props: Props) => {
         apiLoading={isPending}
         dilogMaxWidth={dailogMaxWidth}
         btnProps={{
-          sx:{
-            backgroundColor:'#ffa154'
+          sx: {
+            backgroundColor: '#ffa154'
           }
         }}
         btnType="submit"
@@ -1152,17 +1239,20 @@ const SettingsView = (props: Props) => {
         </Box>
       </CommonModal>
 
-      <ConfirmModal
+      <DeleteConfirmModal
         open={openConfirmDelete}
-        handleModalClose={() => {
+        onClose={() => {
           setOpenConfirmDelete(false);
+          setDeviceIdInput("");
         }}
-        handleOperation={handleDeleteConfiguration}
-        color={"error"}
-        headerTitle="Confirm Delete"
-        headerSubText="Are you sure you want to delete the device configuration?"
-        btnTitle="Delete"
-        apiLoading={deviceRemoving}
+        onConfirm={handleDeleteConfiguration}
+        itemToDelete={ccsConfig?.aigId || ""}
+        itemName={ccsConfig?.aigId || ""}
+        loading={deviceRemoving}
+        title="Request Deregistration"
+        confirmButtonText="Delete"
+        confirmText="This request will be sent to CCS for admin approval. The device will remain active until the request is accepted."
+        description="Please type"
       />
 
       <CommonModal
@@ -1175,8 +1265,8 @@ const SettingsView = (props: Props) => {
           resetConfigStates();
         }}
         btnProps={{
-          sx:{
-            backgroundColor:'#ffa154'
+          sx: {
+            backgroundColor: '#ffa154'
           }
         }}
         btnType="submit"
@@ -1228,7 +1318,7 @@ const SettingsView = (props: Props) => {
                   gap: "12px",
                 }}
               >
-              
+
                 <FormControl
                   sx={{ width: "100%", gap: "6px", flex: 1 }}
                   error={!!primaryIpError}>
@@ -1448,23 +1538,101 @@ const SettingsView = (props: Props) => {
                 sx={{ width: "100%", gap: "6px", flex: 1 }}
                 error={!!meta1Error1}
               >
-                <CustomOutlinedInput
+                <InputLabel id="metadata-ip-1-label">Metadata IP-1 *</InputLabel>
+
+
+                <Select
+                  labelId="metadata-ip-1-label"
+                  id="metadata-ip-1"
                   value={meta1 || ""}
-                  isCustom={false}
-                  placeholder="Metadata IP-1"
-                  label={"Metadata IP-1"}
-                  onChange={(e) =>
-                    // handleChangeIp(e, "interfaceIPv4", setMeta1, setMeta1Error)
+                  label="Metadata IP-1"
+                  onChange={(e) => {
                     handleAutoCopyMasterChange(
-                      e,
+                      { target: { value: e.target.value } } as React.ChangeEvent<HTMLInputElement>,
                       setMeta1,
                       setMeta1Error,
                       isMeta2Edited,
                       setMeta2
-                    )
-                  }
+                    );
+                  }}
                   required
-                />
+                  renderValue={(selected) => {
+                    return selected || "Select an interface";
+                  }}
+                  MenuProps={{
+                    PaperProps: {
+                      onMouseDown: (e: React.MouseEvent<HTMLDivElement>) => {
+                        e.stopPropagation(); // Prevent dropdown from closing when clicking inside
+                      }
+                    }
+                  }}
+
+                >
+                  {globalInterfaces
+                    .filter(
+                      (iface) =>
+                        iface.linkSpeed !== '100G' &&
+                        iface.portMode === 'L3' &&
+                        iface.datapathTag === 'none' &&
+                        (iface.ipv4Address || iface.ipv6Address) &&
+                        getDisplayIP(iface) !== meta2
+                    )
+                    .map((iface) => {
+                      const displayIP = getDisplayIP(iface);
+                      const ipType = getIPType(iface);
+
+                      return (
+                        <MenuItem
+                          key={iface.name}
+                          value={displayIP || ""}
+                          sx={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            pr: 1
+                          }}
+                        >
+                          <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', flex: 1 }}>
+                            <Box sx={{ fontWeight: 500 }}>
+                              {iface.name}
+                            </Box>
+                            <Box sx={{ fontSize: '0.875rem', color: 'text.secondary' }}>
+                              {displayIP} ({ipType})
+                            </Box>
+                          </Box>
+                          {meta1 === displayIP && (
+                            <IconButton
+                              size="small"
+                              onMouseDown={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                              }}
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                // Clear the selection but don't close dropdown
+                                handleAutoCopyMasterChange(
+                                  { target: { value: '' } } as React.ChangeEvent<HTMLInputElement>,
+                                  setMeta1,
+                                  setMeta1Error,
+                                  isMeta2Edited,
+                                  setMeta2
+                                );
+                              }}
+                              sx={{
+                                ml: 1,
+                                '&:hover': {
+                                  backgroundColor: 'action.hover'
+                                }
+                              }}
+                            >
+                              <CloseIcon fontSize="small" />
+                            </IconButton>
+                          )}
+                        </MenuItem>
+                      );
+                    })}
+                </Select>
                 <FormHelperText id="outlined-name-helper-text">
                   {meta1Error1}
                 </FormHelperText>
@@ -1473,21 +1641,90 @@ const SettingsView = (props: Props) => {
                 sx={{ width: "100%", gap: "6px", flex: 1 }}
                 error={!!meta2Error}
               >
-                <CustomOutlinedInput
+                <InputLabel id="metadata-ip-2-label">Metadata IP-2</InputLabel>
+                <Select
+                  labelId="metadata-ip-2-label"
+                  id="metadata-ip-2"
                   value={meta2 || ""}
-                  isCustom={false}
-                  placeholder="Metadata IP-2"
-                  label={"Metadata IP-2"}
-                  onChange={(e) =>
-                    // handleChangeIp(e, "interfaceIPv4", setMeta2, setMeta2Error)
+                  label="Metadata IP-2"
+                  renderValue={(selected) => {
+                    return selected || "Select an interface";
+                  }}
+                  onChange={(e) => {
                     handleAutoCopySlaveChange(
-                      e,
+                      { target: { value: e.target.value } } as React.ChangeEvent<HTMLInputElement>,
                       setMeta2,
                       setIsMeta2Edited,
                       setMeta2Error
+                    );
+                  }}
+                >
+                  {globalInterfaces
+                    .filter(
+                      (iface) => {
+                        const displayIP = getDisplayIP(iface);
+                        return iface.linkSpeed !== '100G' &&
+                          iface.portMode === 'L3' &&
+                          iface.datapathTag === 'none' &&
+                          (iface.ipv4Address || iface.ipv6Address) && // Check for either IPv4 or IPv6
+                          displayIP !== meta1; // Don't show the IP selected in metadata-ip-1
+                      }
                     )
-                  }
-                />
+                    .map((iface) => {
+                      const displayIP = getDisplayIP(iface);
+                      const ipType = getIPType(iface);
+
+                      return (
+                        <MenuItem
+                          key={iface.name}
+                          value={displayIP || ""}
+                          sx={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            pr: 1
+                          }}
+                        >
+                          <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', flex: 1 }}>
+                            <Box sx={{ fontWeight: 500 }}>
+                              {iface.name}
+                            </Box>
+                            <Box sx={{ fontSize: '0.875rem', color: 'text.secondary' }}>
+                              {displayIP} ({ipType})
+                            </Box>
+                          </Box>
+                          {meta2 === displayIP && (
+                            <IconButton
+                              size="small"
+                              onMouseDown={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                              }}
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                // Clear the selection but don't close dropdown
+                                handleAutoCopySlaveChange(
+                                  { target: { value: '' } } as React.ChangeEvent<HTMLInputElement>,
+                                  setMeta2,
+                                  setIsMeta2Edited,
+                                  setMeta2Error
+                                );
+                              }}
+                              sx={{
+                                ml: 1,
+                                '&:hover': {
+                                  backgroundColor: 'action.hover'
+                                }
+                              }}
+                            >
+                              <CloseIcon fontSize="small" />
+                            </IconButton>
+                          )}
+                        </MenuItem>
+                      );
+                    })}
+                </Select>
                 <FormHelperText id="outlined-name-helper-text">
                   {meta2Error}
                 </FormHelperText>
