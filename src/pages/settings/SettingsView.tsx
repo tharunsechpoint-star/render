@@ -420,18 +420,40 @@ const SettingsView = (props: Props) => {
   };
 
   const validateIp = (ip: string, type?: "interfaceIPv4" | "interfaceIPv6"): string => {
-    // IPv4 regex pattern
+    // Extract IP part and subnet part
+    const parts = ip.split('/');
+    const ipPart = parts[0];
+    const subnetPart = parts[1];
+
+    // IPv4 regex pattern (without CIDR)
     const ipv4Regex = new RegExp(Pattern.SCTPIP);
 
-    // IPv6 regex pattern (comprehensive)
+    // IPv6 regex pattern (without CIDR)
     const ipv6Regex = /^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:)|fe80:(:[0-9a-fA-F]{0,4}){0,4}%[0-9a-zA-Z]+|::(ffff(:0{1,4})?:)?((25[0-5]|(2[0-4]|1?[0-9])?[0-9])\.){3}(25[0-5]|(2[0-4]|1?[0-9])?[0-9])|([0-9a-fA-F]{1,4}:){1,4}:((25[0-5]|(2[0-4]|1?[0-9])?[0-9])\.){3}(25[0-5]|(2[0-4]|1?[0-9])?[0-9]))$/;
 
     // Check if it's a valid IPv4 or IPv6
-    const isValidIPv4 = ipv4Regex.test(ip);
-    const isValidIPv6 = ipv6Regex.test(ip);
+    const isValidIPv4 = ipv4Regex.test(ipPart);
+    const isValidIPv6 = ipv6Regex.test(ipPart);
 
     if (!isValidIPv4 && !isValidIPv6) {
-      return "Please enter a valid IPv4 or IPv6 address";
+      return "Please enter a valid IPv4 or IPv6 address (with or without subnet)";
+    }
+
+    // Validate subnet if present
+    if (subnetPart !== undefined) {
+      const subnet = parseInt(subnetPart, 10);
+
+      if (isValidIPv4) {
+        // IPv4 subnet should be 0-32
+        if (isNaN(subnet) || subnet < 0 || subnet > 32) {
+          return "IPv4 subnet mask should be between 0 and 32";
+        }
+      } else if (isValidIPv6) {
+        // IPv6 subnet should be 0-128
+        if (isNaN(subnet) || subnet < 0 || subnet > 128) {
+          return "IPv6 subnet mask should be between 0 and 128";
+        }
+      }
     }
 
     // Handle interface validation for IPv4
@@ -441,7 +463,7 @@ const SettingsView = (props: Props) => {
         .filter(Boolean)
         .map(ip => ip!.split(".").slice(0, 3).join("."));
 
-      if (!validPrefixes.some(prefix => ip.startsWith(prefix + "."))) {
+      if (!validPrefixes.some(prefix => ipPart.startsWith(prefix + "."))) {
         return `IP should start with one of: ${[...new Set(validPrefixes)].join(", ")}.xxx`;
       }
     }
@@ -457,13 +479,14 @@ const SettingsView = (props: Props) => {
           return groups.slice(0, 4).join(":");
         });
 
-      if (!validPrefixes.some(prefix => ip.startsWith(prefix + ":"))) {
+      if (!validPrefixes.some(prefix => ipPart.startsWith(prefix + ":"))) {
         return `IPv6 should start with one of: ${[...new Set(validPrefixes)].join(", ")}:xxxx:xxxx:xxxx:xxxx`;
       }
     }
 
-    return "";
+    return ""; // No error - valid IP with or without subnet
   };
+
   const handleAutoCopyMasterChange = (
     e: any,
     setMasterValue: React.Dispatch<React.SetStateAction<string>>,
