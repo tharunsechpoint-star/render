@@ -151,7 +151,10 @@ export const multiUploadNonClassifiedFiles = async (
     if (isOverwrite && fileName) {
       formData.append("name", fileName);
     }
-    formData.append("fileType", fileType||"");
+    if(!isOverwrite){
+
+      formData.append("fileType", fileType||"");
+    }
 
     // Only add the name if we're in overwrite mode
 

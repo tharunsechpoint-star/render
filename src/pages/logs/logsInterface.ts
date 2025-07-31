@@ -20,6 +20,37 @@ export type AccountingLogsCcsTable = {
   message: string;
 };
 
+export enum AuditModule {
+  ACL = 'acl',
+  APP_GROUP = 'appGroup',
+  APP_GROUP_POLICY = 'appGroupPolicy',
+  APP_GROUP_RATE_LIMIT = 'appGroupRateLimit',
+  BANNER = 'banner',
+  BRIDGE = 'bridge',
+  BULK_SUBSCRIBER = 'bulkSubscriber',
+  CCS = 'ccs',
+  DNS_SEARCH = 'dnsSearch',
+  DOWNLOAD = 'download',
+  DPI_POLICY = 'dpiPolicy',
+  FILE_CATEGORY = 'fileCategory',
+  FIREWALL = 'firewall',
+  GMS = 'gms',
+  INDEX = 'index',
+  INTERFACE = 'interface',
+  PCAP = 'pcap',
+  PLAN_POLICY = 'planpolicy',
+  POLICY_STATUS_UPDATE = 'policyStatusUpdate',
+  PROFILE = 'profile',
+  RESYNC = 'resync',
+  SHUNTING_POLICY = 'shuntingPolicy',
+  STATIC_ROUTE = 'staticRoute',
+  SUBSCRIBER = 'subscriber',
+  SUBSCRIBER_APP_GROUP_BLOCKING = 'subscriberAppGroupBlocking',
+  SUBSCRIBER_APP_GROUP_RATE_LIMIT = 'subscriberAppGroupRateLimit',
+  SUBSCRIBER_PROFILE = 'subscriberProfile',
+  SUBSCRIBER_RATE_LIMIT = 'subscriberRateLimit',
+  UPGRADE = 'upgrade',
+}
 export type LogsTimeFrameType =
   | "Last 5 Minutes"
   | "Last 1 Hour"

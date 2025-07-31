@@ -31,20 +31,22 @@ import "react-datepicker/dist/react-datepicker.css";
 import SvgComponent from "../../components/SvgComponent";
 import HeaderTitle from "../../components/header/HeaderTitle";
 import Header from "../../components/header/Header";
-import { getLogs, downloadLogs } from "./logService";
+import { getLogs, downloadLogs, getAuditLogs } from "./logService";
 import { useDebounce } from "../../utils/useDeblunce";
 import CustomDateTimePicker from "./StyledDateTimePicker";
 import { format } from "date-fns";
+import  { AuditModule } from "./logsInterface";
 
 
 const LogViewer = () => {
-  
+
   const theme = useTheme();
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebounce(search, 500);
   const [isDownloading, setIsDownloading] = useState(false);
   const [logs, setLogs] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
+const [selectedAuditModule, setSelectedAuditModule] = useState<AuditModule | "">("");
 
   const [limit] = useState(10);
   const [totalPages, setTotalPages] = useState(1);
@@ -63,105 +65,60 @@ const LogViewer = () => {
     return date ? new Date(date).toISOString() : undefined;
   };
 
-  const processLogs = (data: any[]) => {
-    return data.map(log => {
-      if (tab === "config_AUDIT") {
-        // Example log format: "audit User: JohnDoe IP: 192.168.1.1 (File: example.txt) Action: Login"
-        const match = log.message.match(/User: (.*?)\s+IP: (.*?)\s+.*?Action: (.*)/);
-        return match
-          ? { user: match[1], ip: match[2], action: match[3], timestamp: log.timestamp }
-          : { user: "-", ip: "-", action: "-", timestamp: log.timestamp };
-      } else {
-        return { log: log.message, timestamp: log.timestamp };
-      }
-    });
-  };
-  
- 
-  // const fetchLogs = async () => {
-  //   setLoading(true);
-  //   try {
-  //     const response: any = await getLogs({
-  //       search,
-  //       service: tab,
-  //       startDate: formatToUTC(startDate),
-  //       endDate: formatToUTC(endDate),
-  //       page,
-  //       limit,
-  //     });
-  //     console.log(response)
-  //     let logs = tab === "sshlogs" ? response?.result : response.result?.logs || [];
-
-
-  //     if (tab === "config_AUDIT") {
-  //       logs = logs.map((log: any) => ({
-  //         ...log,
-  //         log: log.log.startsWith("audit ")
-  //           ? log.log.replace(/^audit\s/, "")
-  //           : log.log,
-  //       }));
-  //     }
-
-  //     setLogs(logs);
-  //     if (tab != "sshlogs") {
-  //       setTotalPages(Math.ceil(response?.result?.total / limit));
-
-  //     } else {
-
-  //       setTotalPages(Math.ceil(response?.total / limit));
-  //     }
-  //   } catch (error) {
-  //     console.error("Error fetching logs:", error);
-  //   } finally {
-  //     setLoading(false);
-  //   }
-  // };
  
   const fetchLogs = async () => {
     try {
-      const response: any = await getLogs({
-        search,
-        service: tab,
-        startDate: formatToUTC(startDate),
-        endDate: formatToUTC(endDate),
-        page,
-        limit,
-      });
-  
-      console.log(response);
-      
-      let logs = tab === "sshlogs" ? response?.result : response.result?.logs || [];
+      let response: any;
+
+      if (tab === "auditlogs") {
+        response = await getAuditLogs({
+          search,
+          module: selectedAuditModule || undefined, // optional: you can bind a module filter later
+          startDate: formatToUTC(startDate),
+          endDate: formatToUTC(endDate),
+          page,
+          limit,
+        });
+      } else {
+        response = await getLogs({
+          search,
+          service: tab,
+          startDate: formatToUTC(startDate),
+          endDate: formatToUTC(endDate),
+          page,
+          limit,
+        });
+      }
+
+      console.log("Response Logs:", response);
+
+      let logs = (tab === "sshlogs" || tab === "auditlogs") ? response?.result : response.result?.logs || [];
+
       if (tab === "config_AUDIT") {
         logs = logs.map((log: any) => {
           const match = log.log.match(
             /User:\s*(.*?)\s*IP:\s*(.*?)\s*\((.*?)\)\s*(.*)/
-            // /User:\s*(\S+)\s*IP:\s*([^\s]+)\s*ACTION:\(\((.*?)\)\s*(.*?)\)$/
           );
           return {
             ...log,
             user: match ? match[1] : "Unknown",
-            ip: match ? match[2].replace("ACTION:",'') : "Unknown",
+            ip: match ? match[2].replace("ACTION:", '') : "Unknown",
             action: match ? `${match[3]} ${match[4]}`.trim() : "Unknown",
           };
         });
       }
-  
+
       setLogs(logs);
-  
-      // Handle pagination differently for sshlogs
-      if (tab !== "sshlogs") {
-        setTotalPages(Math.ceil(response?.result?.total / limit));
-      } else {
-        setTotalPages(Math.ceil(response?.total / limit));
-      }
-  
+      const total = (tab === "sshlogs"||tab === "auditlogs") ? response?.total : response?.result?.total || 0;
+      setTotalPages(Math.ceil(total / limit));
+
     } catch (error) {
       console.error("Error fetching logs:", error);
     } finally {
       setLoading(false);
     }
   };
-  
+
   useEffect(() => {
     // Fetch logs initially
     setLoading(true);
@@ -174,7 +131,7 @@ const LogViewer = () => {
 
     // Cleanup function to clear interval when component unmounts or dependencies change
     return () => clearInterval(interval);
-  }, [debouncedSearch, tab, startDate, endDate, page, rowsPerPage]);
+  }, [debouncedSearch, tab, startDate, endDate, page, rowsPerPage,selectedAuditModule]);
 
   const handleDownloadLogs = async (): Promise<void> => {
     if (!downloadStartDate || !downloadEndDate) {
@@ -227,17 +184,30 @@ const LogViewer = () => {
   }, [tab]);
 
 
-  const columns = tab === "config_AUDIT"
-  ? [
-    { field: "timestamp", headerName: "TIMESTAMP" },
-      { field: "user", headerName: "USER" },
-      { field: "ip", headerName: "IP ADDRESS" },
-      { field: "action", headerName: "ACTION" },
-    ]
-  : [
-    { field: "timestamp", headerName: "TIMESTAMP" },
-      { field: "log", headerName: "LOG MESSAGE" },
-    ];
+  const columns =
+    tab === "config_AUDIT"
+      ? [
+        { field: "timestamp", headerName: "TIMESTAMP" },
+        { field: "user", headerName: "USER" },
+        { field: "ip", headerName: "IP ADDRESS" },
+        { field: "action", headerName: "ACTION" },
+      ]
+      : tab === "auditlogs"
+        ? [
+          { field: "start_time", headerName: "RREQUEST TIME" },
+          { field: "end_time", headerName: "RESPONSE TIME" },
+          { field: "username", headerName: "USERNAME" },
+          { field: "ip", headerName: "IP ADDRESS" },
+          { field: "module", headerName: "MODULE" },
+          { field: "message", headerName: "MESSAGE" },
+          { field: "duration_ms", headerName: "DURATION" },
+          { field: "status_code", headerName: "STATUS CODE" },
+        ]
+        : [
+          { field: "timestamp", headerName: "TIMESTAMP" },
+          { field: "log", headerName: "LOG MESSAGE" },
+        ];
+
 
 
   return (
@@ -287,6 +257,7 @@ const LogViewer = () => {
           {/* <Tab label="Auth Logs" value="config_auth" /> */}
           <Tab label="Auditing Logs" value="config_AUDIT" />
           <Tab label="ssh Logs" value="sshlogs" />
+          <Tab label="Request Audit Logs" value="auditlogs" />
         </Tabs>
       </Box>
       <Box
@@ -306,6 +277,26 @@ const LogViewer = () => {
           <CustomDateTimePicker selectedDate={startDate} onChange={setStartDate} label="Start Date & Time" rootPortal maxDate={new Date()} />
           <CustomDateTimePicker selectedDate={endDate} onChange={setEndDate} label="End Date & Time" rootPortal minDate={startDate ? startDate : new Date()} // Prevent selection before start date
             maxDate={new Date()} />
+ {tab === "auditlogs" && (
+  <FormControl size="small" sx={{ minWidth: 200 }}>
+    <Select
+      displayEmpty
+      value={selectedAuditModule}
+      onChange={(e) => {
+        setSelectedAuditModule(e.target.value as AuditModule);
+        setPage(1); // reset to first page when filter changes
+      }}
+    >
+      <MenuItem value="">All Modules</MenuItem>
+      {Object.entries(AuditModule).map(([key, value]) => (
+        <MenuItem key={key} value={value}>
+          {value}
+        </MenuItem>
+      ))}
+    </Select>
+  </FormControl>
+)}
+
           <TextField
             sx={{
               width: "100%",
@@ -375,99 +366,93 @@ const LogViewer = () => {
 
       <TableContainer component={Paper}>
         <Table>
-        <TableHead>
-        {tab === "sshlogs" ? (
-  <TableRow>
-    <TableCell><b>USER NAME</b></TableCell>
-    <TableCell><b>IP ADDRESS</b></TableCell>
-    <TableCell><b>SESSION ID</b></TableCell>
-    <TableCell><b>LOG TIME</b></TableCell>
-    <TableCell><b>LOGOUT TIME</b></TableCell>
-    <TableCell><b>STATUS</b></TableCell>
-  </TableRow>
-) : tab === "config_AUDIT" ? (
-  <TableRow>
-    <TableCell width={200}><b>LOG TIME</b></TableCell>
-    <TableCell><b>USER</b></TableCell>
-    <TableCell><b>IP ADDRESS</b></TableCell>
-    <TableCell><b>ACTION</b></TableCell>
-  </TableRow>
-) : (
-  <TableRow>
-    <TableCell width={300}><b>LOG TIME</b></TableCell>
-    <TableCell><b>MESSAGE</b></TableCell>
-  </TableRow>
-)}
+          <TableHead>
+            {tab === "sshlogs" ? (
+              <TableRow>
+                <TableCell><b>USER NAME</b></TableCell>
+                <TableCell><b>IP ADDRESS</b></TableCell>
+                <TableCell><b>SESSION ID</b></TableCell>
+                <TableCell><b>LOG TIME</b></TableCell>
+                <TableCell><b>LOGOUT TIME</b></TableCell>
+                <TableCell><b>STATUS</b></TableCell>
+              </TableRow>
+            ) : tab === "config_AUDIT" ? (
+              <TableRow>
+                <TableCell width={200}><b>LOG TIME</b></TableCell>
+                <TableCell><b>USER</b></TableCell>
+                <TableCell><b>IP ADDRESS</b></TableCell>
+                <TableCell><b>ACTION</b></TableCell>
+              </TableRow>
+            ) : tab === "auditlogs" ? (
+              <TableRow>
+                <TableCell><b>REQUEST TIME</b></TableCell>
+                <TableCell><b>RESPONSE TIME</b></TableCell>
+                <TableCell><b>USERNAME</b></TableCell>
+                <TableCell><b>IP ADDRESS</b></TableCell>
+                <TableCell><b>MODULE</b></TableCell>
+                <TableCell><b>MESSAGE</b></TableCell>
+                <TableCell><b>DURATION (ms)</b></TableCell>
+                <TableCell><b>STATUS CODE</b></TableCell>
+              </TableRow>
+            ) : (
+              <TableRow>
+                <TableCell width={300}><b>LOG TIME</b></TableCell>
+                <TableCell><b>MESSAGE</b></TableCell>
+              </TableRow>
+            )}
+          </TableHead>
 
-</TableHead>
 
           <TableBody>
-          {loading ? (
-    <TableRow>
-      <TableCell colSpan={columns.length} align="center">
-        <CircularProgress />
-      </TableCell>
-    </TableRow>
-  ) : logs.length > 0 ? (
-    logs.map((log) => (
-      <TableRow key={log.id}>
-        {tab === "sshlogs" ? (
-          <>
-            <TableCell>{log?.username || "-"}</TableCell>
-            <TableCell>{log?.ip_address || "-"}</TableCell>
-            <TableCell>{log?.session_id || "-"}</TableCell>
-            <TableCell>
-              {log.login_time
-                ? moment(log.login_time * 1000).format("YYYY-MM-DD HH:mm:ss")
-                : "-"}
-            </TableCell>
-            <TableCell>
-              {log.logout_time
-                ? moment(log.logout_time * 1000).format("YYYY-MM-DD HH:mm:ss")
-                : "-"}
-            </TableCell>
-            <TableCell>{log?.status || "-"}</TableCell>
-          </>
-        ) : (
-          // For other logs, map dynamically using columns array
-          columns.map((col) => (
-            <TableCell key={col.field}>
-              {col.field === "timestamp"
-                ? moment(log[col.field]).format("YYYY-MM-DD HH:mm:ss")
-                : log[col.field] || "-"}
-            </TableCell>
-          ))
-        )}
-      </TableRow>
-    ))
-  ) : (
-    <TableRow>
-      <TableCell colSpan={columns.length} align="center">
-        No logs found
-      </TableCell>
-    </TableRow>
-  )}
+            {loading ? (
+              <TableRow>
+                <TableCell colSpan={columns.length} align="center">
+                  <CircularProgress />
+                </TableCell>
+              </TableRow>
+            ) : logs.length > 0 ? (
+              logs.map((log) => (
+                <TableRow key={log.id}>
+                  {tab === "sshlogs" ? (
+                    <>
+                      <TableCell>{log?.username || "-"}</TableCell>
+                      <TableCell>{log?.ip_address || "-"}</TableCell>
+                      <TableCell>{log?.session_id || "-"}</TableCell>
+                      <TableCell>
+                        {log.login_time
+                          ? moment(log.login_time * 1000).format("YYYY-MM-DD HH:mm:ss")
+                          : "-"}
+                      </TableCell>
+                      <TableCell>
+                        {log.logout_time
+                          ? moment(log.logout_time * 1000).format("YYYY-MM-DD HH:mm:ss")
+                          : "-"}
+                      </TableCell>
+                      <TableCell>{log?.status || "-"}</TableCell>
+                    </>
+                  ) : (
+                
+                    columns.map((col) => (
+                      <TableCell key={col.field}>
+                        {(col.field === "timestamp"||col.field === "start_time"||col.field === "end_time")
+                          ? moment(log[col.field]).format("YYYY-MM-DD HH:mm:ss")
+                          : log[col.field]===0?0:log[col.field]||"-" }
+                      </TableCell>
+                    ))
+                  )}
+                </TableRow>
+              ))
+            ) : (
+              <TableRow>
+                <TableCell colSpan={columns.length} align="center">
+                  No logs found
+                </TableCell>
+              </TableRow>
+            )}
           </TableBody>
         </Table>
       </TableContainer>
-      {/* <CommonDataGridTable
-          columns={columns}
-          rows={logs}
-          loading={loading}
-          showPagination={false}
-          tablePaginationProps={{
-            page,
-            count: totalRecords,
-            rowsPerPage,
-            onPageChange: (_, newPage) => setPage(newPage),
-            onRowsPerPageChange: (event) => setRowsPerPage(parseInt(event.target.value, 10)),
-          }}
-          checkboxSelection={false}
-          getRowId={(row) => row.id}
-          slots={{
-            noRowsOverlay: () => <Box sx={{ p: 2, textAlign: "center" }}>No logs found</Box>,
-          }}
-        /> */}
+     
       <Box sx={{ display: "flex", justifyContent: "end", mt: 2, alignItems: 'center' }}>
         <FormControl size="small">
 

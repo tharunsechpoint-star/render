@@ -53,3 +53,33 @@ export const getLogs = async ({
       console.error("Error downloading logs:", error);
     }
   };
+
+
+
+  export const getAuditLogs = async ({
+  page = 1,
+  limit = 10,
+  module,
+  search = "",
+  startDate,
+  endDate,
+}: {
+  page?: number;
+  limit?: number;
+  module?: string;
+  search?: string;
+  startDate?: string;
+  endDate?: string;
+}) => {
+  let url = `${BASE_URL}/reuestAuditlogs?page=${page}&limit=${limit}`;
+
+  if (module) url += `&module=${encodeURIComponent(module)}`;
+  if (search) url += `&search=${encodeURIComponent(search)}`;
+  if (startDate) url += `&startDate=${encodeURIComponent(startDate)}`;
+  if (endDate) url += `&endDate=${encodeURIComponent(endDate)}`;
+
+  console.log("Fetching audit logs from:", url);
+
+  const headers = new AxiosHeaders(); 
+  return await makeApiCall(url, HttpMethod.GET, null, headers, "json");
+};
