@@ -186,6 +186,7 @@ const UrlFileUpload = () => {
   const [selectedFile, setSelectedFile] = useState<string | undefined>(
     undefined
   );
+
   const [selectedSinglefile, setSelectedSingleFile] = useState<
     string | undefined
   >(undefined);
@@ -193,7 +194,6 @@ const UrlFileUpload = () => {
     Record<string, CategoryFile[]>
   >({
     hashed: [],
-
     url: [],
     ipv4: [],
     ipv6: [],
@@ -615,20 +615,11 @@ const UrlFileUpload = () => {
     setSelectedFilesApplied((prev) => {
       return {
         ...prev,
-        [category]: [], // always reset applied files when toggling
+        [category]: [],  
       };
     });
   };
 
-  const handleSelectAllHistory = (category: string) => {
-    setSelectedHistoryFiles((prev) => {
-      const isAllSelected = prev[category]?.length === categoryFiles.length;
-      return {
-        ...prev,
-        [category]: isAllSelected ? [] : categoryFiles, // Select all or clear selection
-      };
-    });
-  };
 
   const handleRowCheck = (file: CategoryFile, category: string) => {
     setSelectedFiles((prev) => {
