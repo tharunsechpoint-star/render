@@ -122,21 +122,13 @@ const HttpRedirect = (props: Props) => {
   const [editingRedirectUriId, setEditingRedirectUriId] = useState<
     string | null
   >(null);
-    const [confirmDeleteFiles, setConfirmDeleteFiles] = useState<boolean>(false);
+  const [confirmDeleteFiles, setConfirmDeleteFiles] = useState<boolean>(false);
   const [redirectUriInput, setRedirectUriInput] = useState<string>("");
   const [openLocalServer, setOpenLocalServer] = useState<boolean>(false);
   const [selectedLocalFiles, setSelectedLocalFiles] = useState<
     localServerFile[]
   >([]);
-  const [selectedFiles, setSelectedFiles] = useState<
-    Record<string, CategoryFile[]>
-  >({
-    hashed: [],
-    url: [],
-    ipv4: [],
-    ipv6: [],
-    redirect:[]
-  });
+  const [selectedFiles, setSelectedFiles] = useState<CategoryFile[]>([]);
   const [selectedRows, setSelectedRows] = useState<string[]>([]);
   const [confirmDilog, setConfirmDilog] = useState<{
     open: boolean;
@@ -201,57 +193,41 @@ const HttpRedirect = (props: Props) => {
   //     })
   //   );
   // }, [rows]);
-   const [selectedFile, setSelectedFile] = useState<string | undefined>(
+  const [selectedFile, setSelectedFile] = useState<string | undefined>(
     undefined
   );
-    const {
-      data: fileHistory = [],
-      isLoading: loadingHistory,
-      isError: fileHistoryError,
-    } = useQuery<
-      { data: CategoryFile[]; message: string },
-      Error,
-      CategoryFile[]
-    >({
-      queryKey: ["fileHistory", selectedFile],
-      queryFn: () => getHistoryFiles(selectedFile),
-      select: (response) => response.data,
-      enabled: !!selectedFile,
-    });
-    const { mutate, isPending } = useMutation({
-      mutationKey: ["downloadFiles"],
-      mutationFn: (fileGroups: string[][]) => downloadFiles(fileGroups),
-      onSuccess: (response: any) => {
-        if (response) {
-          showToast("Downloaded sucessfully", "success");
-        }
-        setSelectedFiles({
-          hashed: [],
-  
-          url: [],
-          ipv4: [],
-          ipv6: [],
-          redirect:[]
-        });
-        setSelectedHistoryFiles({
-          hashed: [],
-  
-          url: [],
-          ipv4: [],
-          ipv6: [],
-          redirect:[]
-        });
-      },
-    });
+  const {
+    data: fileHistory = [],
+    isLoading: loadingHistory,
+    isError: fileHistoryError,
+  } = useQuery<
+    { data: CategoryFile[]; message: string },
+    Error,
+    CategoryFile[]
+  >({
+    queryKey: ["fileHistory", selectedFile],
+    queryFn: () => getHistoryFiles(selectedFile),
+    select: (response) => response.data,
+    enabled: !!selectedFile,
+  });
+  const { mutate, isPending } = useMutation({
+    mutationKey: ["downloadFiles"],
+    mutationFn: (fileGroups: string[][]) => downloadFiles(fileGroups),
+    onSuccess: (response: any) => {
+      if (response) {
+        showToast("Downloaded sucessfully", "success");
+      }
+      setSelectedFiles([]);
+      setSelectedHistoryFiles([]);
+    },
+  });
   const handleDownloadHistoryFiles = () => {
     const activeCategory = "redirect";
-    const fileGroups: string[][] = selectedHistoryFiles[
-      activeCategory
-    ].map((file) => [file.name]);
+    const fileGroups: string[][] = selectedHistoryFiles.map((file) => [file.name]);
 
     mutate(fileGroups);
   };
-   const handleUploadCancel = () => {
+  const handleUploadCancel = () => {
     setSelectedFile(undefined);
     setOpenFileHistory(false);
   };
@@ -259,9 +235,9 @@ const HttpRedirect = (props: Props) => {
     setSelectedSingleFile(undefined);
     setOpenFileProfiles(false);
   };
- 
- 
- 
+
+
+
   const { mutate: updateRedirect, isPending: isUpdating } = useMutation({
     mutationKey: ["updateRedirectUri"],
     mutationFn: ({
@@ -300,55 +276,37 @@ const HttpRedirect = (props: Props) => {
     value: 0,
     name: "hashed",
   });
- 
+
 
   const [selectedSinglefile, setSelectedSingleFile] = useState<
     string | undefined
   >(undefined);
 
-  const [selectedFilesApplied, setSelectedFilesApplied] = useState<
-    Record<string, CategoryFile[]>
-  >({
-    hashed: [],
+  const [selectedFilesApplied, setSelectedFilesApplied] = useState<CategoryFile[]>([]);
 
-    url: [],
-    ipv4: [],
-    ipv6: [],
-    redirect:[]
+  const [selectedHistoryFiles, setSelectedHistoryFiles] = useState<CategoryFile[]>([]);
+  const { data: singleFile = null } = useQuery<
+    { data: SingleFile; message: string },
+    Error,
+    SingleFile
+  >({
+    queryKey: ["singleFile", selectedSinglefile],
+    queryFn: () =>
+      getSingleFileDetails(
+        selectedSinglefile,
+        "redirect"
+      ),
+    select: (response) => response.data,
+    enabled: !!selectedSinglefile,
   });
 
-  const [selectedHistoryFiles, setSelectedHistoryFiles] = useState<
-    Record<string, CategoryFile[]>
-  >({
-    hashed: [],
-
-    url: [],
-    ipv4: [],
-    ipv6: [],
-    redirect:[]
-  });
-    const { data: singleFile = null } = useQuery<
-      { data: SingleFile; message: string },
-      Error,
-      SingleFile
-    >({
-      queryKey: ["singleFile", selectedSinglefile],
-      queryFn: () =>
-        getSingleFileDetails(
-          selectedSinglefile,
-          "redirect"
-        ),
-      select: (response) => response.data,
-      enabled: !!selectedSinglefile,
-    });
-  
   const handleOpenDrawer = (row: CategoryFile) => {
     setSelectedFile(row.name);
     setOpenFileHistory(true);
   };
   const categoryFiles = data?.data ?? [];
-  
-  const handleSelectAll = (category: string) => {
+
+  const handleSelectAll = () => {
     const appliedFiles = categoryFiles.filter(
       (item) =>
         item.isAttached ||
@@ -358,64 +316,58 @@ const HttpRedirect = (props: Props) => {
     );
 
     const selectableFiles = categoryFiles.filter(
-      (file) => !appliedFiles.includes(file)
+      (file) => !appliedFiles.some((a) => a.id === file.id)
     );
 
-    setSelectedFiles((prev) => {
-      const isAllSelected = prev[category]?.length === selectableFiles.length;
+    const isAllSelected = selectableFiles.every((file) =>
+      selectedFiles.some((sel) => sel.id === file.id)
+    );
 
-      return {
-        ...prev,
-        [category]: isAllSelected ? [] : selectableFiles,
-      };
-    });
+    setSelectedFiles((prev) =>
+      isAllSelected
+        ? prev.filter(
+          (file) => !selectableFiles.some((s) => s.id === file.id)
+        )
+        : [...prev, ...selectableFiles.filter(
+          (file) => !prev.some((sel) => sel.id === file.id)
+        )]
+    );
 
-    setSelectedFilesApplied((prev) => {
-      return {
-        ...prev,
-        [category]: [],  
-      };
-    });
+    setSelectedFilesApplied([]);
   };
 
-
-  const handleRowCheck = (file: CategoryFile, category: string) => {
+  const handleRowCheck = (file: CategoryFile) => {
     setSelectedFiles((prev) => {
-      const isSelected = prev[category].some((f) => f.id === file.id);
-      return {
-        ...prev,
-        [category]: isSelected
-          ? prev[category].filter((f) => f.id !== file.id)
-          : [...prev[category], file],
-      };
+      const isSelected = prev.some((f) => f.id === file.id);
+      return isSelected
+        ? prev.filter((f) => f.id !== file.id)
+        : [...prev, file];
     });
+
     if (
       file.isAttached ||
       file.status.toLowerCase().includes("progress") ||
       file.status.toLowerCase().includes("deleting")
     ) {
       setSelectedFilesApplied((prev) => {
-        const isSelected = prev[category].some((f) => f.id === file.id);
-        return {
-          ...prev,
-          [category]: isSelected
-            ? prev[category].filter((f) => f.id !== file.id)
-            : [...prev[category], file],
-        };
+        const isSelected = prev.some((f) => f.id === file.id);
+        return isSelected
+          ? prev.filter((f) => f.id !== file.id)
+          : [...prev, file];
       });
     }
   };
+
   const handleHistoryRowCheck = (file: CategoryFile, category: string) => {
-      setSelectedHistoryFiles((prev) => {
-        const isSelected = prev[category].some((f) => f.id === file.id);
-        return {
-          ...prev,
-          [category]: isSelected
-            ? prev[category].filter((f) => f.id !== file.id)
-            : [...prev[category], file],
-        };
-      });
-    };
+    setSelectedHistoryFiles((prev) => {
+      const isSelected = prev.some((f) => f.id === file.id);
+      return {
+        ...prev, [category]: isSelected
+          ? prev.filter((f) => f.id !== file.id)
+          : [...prev, file],
+      };
+    });
+  };
   const handleViewProfiles = (row: CategoryFile) => {
     setSelectedSingleFile(row.name);
   };
@@ -433,7 +385,7 @@ const HttpRedirect = (props: Props) => {
     queryClient.invalidateQueries({
       queryKey: ["fileCategories"],
     });
-    if (overwritten && "redirect" ) {
+    if (overwritten && "redirect") {
       queryClient.invalidateQueries({
         queryKey: ["fileHistory"],
       });
@@ -502,16 +454,16 @@ const HttpRedirect = (props: Props) => {
     );
   };
   const isIndeterminate =
-    selectedFiles["redirect"]?.length > 0 &&
-    selectedFiles["redirect"]?.length < categoryFiles.length;
+    selectedFiles?.length > 0 &&
+    selectedFiles?.length < categoryFiles.length;
 
   const isAllSelected =
-    selectedFiles["redirect"]?.length > 0 &&
-    selectedFiles["redirect"]?.length === categoryFiles.length;
+    selectedFiles?.length > 0 &&
+    selectedFiles?.length === categoryFiles.length;
 
   const httpRedirectColumn = (showUnderLine: boolean): GridColDef[] => {
     const columns: GridColDef[] = [
-     {
+      {
         field: "checkbox",
         headerName: "checkbox",
         headerAlign: "center",
@@ -525,7 +477,7 @@ const HttpRedirect = (props: Props) => {
             sx={{ padding: "0px", margin: 0 }}
             indeterminate={isIndeterminate}
             checked={isAllSelected}
-            onChange={() => handleSelectAll("redirect")}
+            onChange={handleSelectAll}
           />
         ),
         renderCell(params) {
@@ -537,10 +489,10 @@ const HttpRedirect = (props: Props) => {
                 params.row.status === "deleting" ||
                 params.row.status === "deleted"
               }
-              checked={selectedFiles["redirect"]?.some(
+              checked={selectedFiles?.some(
                 (file) => file.id === params.row.id
               )}
-              onChange={() => handleRowCheck(params.row, "redirect")}
+              onChange={() => handleRowCheck(params.row)}
             />
           );
         },
@@ -796,7 +748,7 @@ const HttpRedirect = (props: Props) => {
     ];
     return columns;
   };
-console.log(selectedRows)
+
   const onSuccess = (success: boolean) => {
     if (success) {
       refetchFiles();
@@ -816,7 +768,7 @@ console.log(selectedRows)
       return deleteFile(fileName);
     },
     onSuccess: (data) => {
-       setConfirmDeleteFiles(false);
+      setConfirmDeleteFiles(false);
       showToast(data.message, "success");
       refetchFiles();
     },
@@ -852,7 +804,7 @@ console.log(selectedRows)
     isError: isLocalServerFilesError,
     refetch: fetchLocalServerFiles,
   } = useLocalServerFile();
- 
+
   const {
     mutate: saveServerFiles,
     isPending: isServerFilePending,
@@ -887,35 +839,32 @@ console.log(selectedRows)
     setApiFailed(true);
     refetchFiles();
   };
-   const handleRemoveFile = (item: string) => {
-    setSelectedFiles((prevSelected) => {
-      const updatedList =
-        prevSelected["redirect"]?.filter(
-          (selectedItem) => selectedItem.name !== item
-        ) || [];
+const handleRemoveFile = (fileName: string) => {
+  setSelectedFiles((prevSelected) => {
+    const updatedList = prevSelected.filter(
+      (selectedItem) => selectedItem.name !== fileName
+    );
 
-      if (updatedList.length === 0) {
-        handleCloseConfirmFile();
-      }
+    if (updatedList.length === 0) {
+      handleCloseConfirmFile();
+    }
 
-      return {
-        ...prevSelected,
-        ["redirect"]: updatedList, // Ensure the state structure remains consistent
-      };
-    });
-  };
-    const handleConfirmDelete = () => {
-    const names: string[] = selectedFiles["redirect"].map(
+    return updatedList;
+  });
+};
+
+  const handleConfirmDelete = () => {
+    const names: string[] = selectedFiles?.map(
       (item) => item.name
     );
     mutation.mutate(names);
   };
-   const handleCloseConfirmFile = () => {
+  const handleCloseConfirmFile = () => {
     setConfirmDeleteFiles(false);
   };
-    const getSelectedData = () => {
+  const getSelectedData = () => {
     let data: string[] = [];
-    data = selectedFiles["redirect"].map((item) => item.name);
+    data = selectedFiles?.map((item) => item.name);
     return { data };
   };
   const handleOpenConfirmFile = () => {
@@ -1026,17 +975,17 @@ console.log(selectedRows)
               }}
             />
           </Box>
-     <HeaderBtn
-                title="Delete"
-                icon="delete"
-                color={"error"}
-                handleOnclick={handleOpenConfirmFile}
-                disabled={
-                   ccsConfig?.ccsStatus ||
-                  selectedFiles["redirect"].length === 0 ||
-                  selectedFilesApplied["redirect"].length > 0
-                }
-              />
+          <HeaderBtn
+            title="Delete"
+            icon="delete"
+            color={"error"}
+            handleOnclick={handleOpenConfirmFile}
+            disabled={
+              ccsConfig?.ccsStatus ||
+              selectedFiles?.length === 0 ||
+              selectedFilesApplied?.length > 0
+            }
+          />
         </Paper>
       </Stack>
       {/* <CommonDataGridTable
@@ -1071,7 +1020,7 @@ console.log(selectedRows)
           onRowsPerPageChange: handleChangeRowsPerPage,
         }}
       /> */}
-   <AppDrawer
+      <AppDrawer
         drawerOpen={openFileHistory}
         handleDrawerClose={handleUploadCancel}
         title={selectedFile}
@@ -1080,7 +1029,7 @@ console.log(selectedRows)
         icon1="download_2"
         handleOnClick={handleDownloadHistoryFiles}
         mediumWidth
-        disabledDefaultBtn={selectedHistoryFiles["redirect"].length === 0}
+        disabledDefaultBtn={selectedHistoryFiles?.length === 0}
         headerComponent={
           <Box
             sx={{
@@ -1160,7 +1109,7 @@ console.log(selectedRows)
                       }}
                     >
                       <Checkbox
-                        checked={selectedHistoryFiles["redirect"]?.some(
+                        checked={selectedHistoryFiles?.some(
                           (file) => file.id === item.id
                         )}
                         onChange={() =>
@@ -1296,21 +1245,21 @@ console.log(selectedRows)
           </Box>
         }
       />
-           <CommonDataGridTable<CategoryFile>
-                    columns={httpRedirectColumn(true)}
-                    rows={categoryFiles}
-                    loading={loadingFiles}
-                    slots={{
-                      noRowsOverlay: () =>
-                    CustomNoRowsOverlay(
+      <CommonDataGridTable<CategoryFile>
+        columns={httpRedirectColumn(true)}
+        rows={categoryFiles}
+        loading={loadingFiles}
+        slots={{
+          noRowsOverlay: () =>
+            CustomNoRowsOverlay(
               !!ccsConfig?.ccsStatus,
               handleLocalServer,
               onSuccess
             ),
-                    }}
-                    rowHeight={50}
-                    shadowHover={true}
-                 tablePaginationProps={{
+        }}
+        rowHeight={50}
+        shadowHover={true}
+        tablePaginationProps={{
           rowsPerPageOptions: [30, 35, 40],
           count: data?.totalCount || 0,
           page: HDenyPage,
@@ -1318,7 +1267,7 @@ console.log(selectedRows)
           rowsPerPage: HDenyRowsPerpage,
           onRowsPerPageChange: handleChangeRowsPerPage,
         }}
-                  />
+      />
       <LocalServerFilesModal
         open={openLocalServer}
         handleClose={handleCancelLocalServer}
@@ -1344,16 +1293,16 @@ console.log(selectedRows)
         }}
         apiLoading={mutation.isPending}
       />
-         <ConfirmSelectedDailog
-              open={confirmDeleteFiles}
-              handleClose={handleCloseConfirmFile}
-              data={getSelectedData().data}
-              dialogTitle={"Http redirect Files"}
-              totalCount={getSelectedData().data.length}
-              handleRemoveItem={handleRemoveFile}
-              handleDelete={handleConfirmDelete}
-              apiLoading={mutation.isPending}
-            />
+      <ConfirmSelectedDailog
+        open={confirmDeleteFiles}
+        handleClose={handleCloseConfirmFile}
+        data={getSelectedData().data}
+        dialogTitle={"Http redirect Files"}
+        totalCount={getSelectedData().data.length}
+        handleRemoveItem={handleRemoveFile}
+        handleDelete={handleConfirmDelete}
+        apiLoading={mutation.isPending}
+      />
     </Main>
   );
 };
