@@ -1,4 +1,10 @@
-import { Box, Stack, TablePagination, Typography, useTheme } from "@mui/material";
+import {
+  Box,
+  Stack,
+  TablePagination,
+  Typography,
+  useTheme,
+} from "@mui/material";
 import type { TablePaginationProps } from "@mui/material";
 import { DataGrid } from "@mui/x-data-grid";
 import type {
@@ -17,8 +23,10 @@ interface Props<T> extends Omit<DataGridProps, "columns" | "rows"> {
   tablePaginationProps?: TablePaginationProps;
   showPagination?: boolean;
   shadowHover?: boolean;
-  tableRowsPadding?:string;
+  tableRowsPadding?: string;
   isOnlyShuntingPolicy?: boolean;
+  border?: boolean;
+  headerBackgroundColor?: string;
 }
 
 // Use type parameter without constraints
@@ -31,6 +39,8 @@ function CommonDataGridTable<T>({
   shadowHover = true,
   tableRowsPadding,
   isOnlyShuntingPolicy = false,
+  border = false,
+  headerBackgroundColor = "",
   ...rest
 }: Props<T>) {
   const theme = useTheme();
@@ -43,7 +53,6 @@ function CommonDataGridTable<T>({
     rowsPerPage: 30,
     onPageChange: () => {},
     onRowsPerPageChange: () => {},
-
   };
   return (
     <Box
@@ -55,97 +64,112 @@ function CommonDataGridTable<T>({
         flexDirection: "column",
         overflow: "auto",
       }}
+    >
+      <Stack
+        sx={{
+          flex: 1,
+          overflowY: "auto",
+        }}
       >
-      <Stack sx = {{
-        flex: 1,
-        overflowY:'auto',
-      }}>
-      <Box sx={{
-        width: "100%",
-        height: isOnlyShuntingPolicy ? "fit-content" : "100%",
-        borderRadius: "0px 0px 8px 8px",
-        display: "flex",
-        flexDirection: "column",
-        padding: "3px 6px",
-        overflow: "auto",
-        ...(tableRowsPadding && {
-          paddingX:tableRowsPadding
-      })
-      }}>
-        <DataGrid
-          columns={columns}
-          rows={rows}
-          disableRowSelectionOnClick
-          getRowId={(row) => row.id}
-          checkboxSelection={false}
-          loading={loading}
-          columnHeaderHeight={42}
-          // rowHeight={46}
-          // rowSpacingType="margin"
-          hideFooter={true}
-          disableColumnMenu={true}
-          disableColumnSorting={true}
-          disableColumnResize={true}
-          getRowClassName={() => "row-hover"}
-          getRowSpacing={(params: GridRowSpacingParams) => ({
-            top: 0,
-            bottom: shadowHover ? 2 : 1,
-          })}
-          sx={{
-            outline: "none",
-            border: "none",
-            "& .MuiDataGrid-columnHeader": {
-              // padding: "0px 12px",
-            },
-            "& .MuiDataGrid-cell:focus, & .MuiDataGrid-cell:focus-within": {
-              outline: "none",
-              border: "none",
-            },
-            "& .MuiDataGrid-cell:focus-within": {
-              outline: "none",
-              border: "none",
-            },
-            "& .MuiDataGrid-row": {
-              boxShadow: theme.customShadows.sm,
-              backgroundColor: "background.paper",
-              borderRadius: "8px",
-              overflow: "hidden",
-              transition:'all 250ms ease',
-              zIndex: 0,
-              minHeight:'fit-content',
-            },
-            ...(shadowHover && {
-              "& .MuiDataGrid-row:hover": {
-                transform: "scale(1.009)",
-                boxShadow: theme.customShadows.md,
-                backgroundColor: theme.palette.background.paper,
-                zIndex: 1
-              },
-            }),
-          }}
-          {...rest}
-        />
-      </Box>
-      {isOnlyShuntingPolicy && (
         <Box
           sx={{
             width: "100%",
-            p: "8px 16px",
-            margin: "24px 0",
-            borderRadius: "4px",
-            zIndex: 10,
-            position: "relative",
+            height: isOnlyShuntingPolicy ? "fit-content" : "100%",
+            borderRadius: "0px 0px 8px 8px",
+            display: "flex",
+            flexDirection: "column",
+            padding: "3px 6px",
+            overflow: "auto",
+            ...(tableRowsPadding && {
+              paddingX: tableRowsPadding,
+            }),
           }}
         >
-          <Typography variant="body1" sx={{
-            fontWeight: 400,
-            fontFamily: "Inter",
-            fontSize: "14px",
-            fontStyle: "italic",
-            textAlign: "center",
-          }}>Note: The default Shunting Policy is preloaded in the list. You can edit it by clicking the Edit button or create a new policy using the Create button.</Typography>
+          <DataGrid
+            columns={columns}
+            rows={rows}
+            disableRowSelectionOnClick
+            getRowId={(row) => row.id}
+            checkboxSelection={false}
+            loading={loading}
+            columnHeaderHeight={42}
+            // rowHeight={46}
+            // rowSpacingType="margin"
+            hideFooter={true}
+            disableColumnMenu={true}
+            disableColumnSorting={true}
+            disableColumnResize={true}
+            getRowClassName={() => "row-hover"}
+            getRowSpacing={(params: GridRowSpacingParams) => ({
+              top: 0,
+              bottom: shadowHover ? 2 : 1,
+            })}
+            sx={{
+              ...(!border && {
+                outline: "none",
+                border: "none",
+              }),
+              "& .MuiDataGrid-columnHeader": {
+                // padding: "0px 12px",
+                ...(headerBackgroundColor && {
+                  backgroundColor: headerBackgroundColor,
+                }),
+              },
+              "& .MuiDataGrid-cell:focus, & .MuiDataGrid-cell:focus-within": {
+                outline: "none",
+                border: "none",
+              },
+              "& .MuiDataGrid-cell:focus-within": {
+                border: "none",
+              },
+              "& .MuiDataGrid-row": {
+                boxShadow: theme.customShadows.sm,
+                backgroundColor: "background.paper",
+                borderRadius: "8px",
+                overflow: "hidden",
+                transition: "all 250ms ease",
+                zIndex: 0,
+                minHeight: "fit-content",
+              },
+              ...(shadowHover && {
+                "& .MuiDataGrid-row:hover": {
+                  transform: "scale(1.009)",
+                  boxShadow: theme.customShadows.md,
+                  backgroundColor: theme.palette.background.paper,
+                  zIndex: 1,
+                },
+              }),
+            }}
+            {...rest}
+          />
         </Box>
-      )}
+        {isOnlyShuntingPolicy && (
+          <Box
+            sx={{
+              width: "100%",
+              p: "8px 16px",
+              margin: "24px 0",
+              borderRadius: "4px",
+              zIndex: 10,
+              position: "relative",
+            }}
+          >
+            <Typography
+              variant="body1"
+              sx={{
+                fontWeight: 400,
+                fontFamily: "Inter",
+                fontSize: "14px",
+                fontStyle: "italic",
+                textAlign: "center",
+              }}
+            >
+              Note: The default Shunting Policy is preloaded in the list. You
+              can edit it by clicking the Edit button or create a new policy
+              using the Create button.
+            </Typography>
+          </Box>
+        )}
       </Stack>
       {showPagination && (
         <Box
@@ -156,7 +180,7 @@ function CommonDataGridTable<T>({
           }}
         >
           <TablePagination
-            rowsPerPageOptions={[30,50,100]}
+            rowsPerPageOptions={[30, 50, 100]}
             component="div"
             SelectProps={{
               inputProps: { "aria-label": "rows per page" },

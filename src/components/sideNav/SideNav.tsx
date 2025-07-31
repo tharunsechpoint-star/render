@@ -27,6 +27,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import HeaderBtn from "../header/HeaderBtn";
 import { sideNavWidth } from "../../utils/constants";
 import SettingsSideNav from "./SettingsSideNav";
+import MoniterSideNav from "./MoniterSideNav";
 
 const SideNav: React.FC = () => {
   const [confirmLogout, setConfirmLogout] = useState<boolean>(false);
@@ -100,6 +101,11 @@ const SideNav: React.FC = () => {
           <SettingsSideNav open={menuDrawerOpen} setOpen={setMenuDrawerOpen} />
         );
         break;
+      case "Monitor":
+        content = (
+          <MoniterSideNav open={menuDrawerOpen} setOpen={setMenuDrawerOpen} />
+        );
+        break;
       default:
         content = <div>Default Content</div>;
         break;
@@ -164,6 +170,10 @@ const SideNav: React.FC = () => {
     {
       // logoutKey: uuidv4()
       logoutKey: 13,
+    },
+    {
+      // monitorKey: uuidv4()
+      monitorKey: 14,
     },
   ];
 
@@ -284,6 +294,19 @@ const SideNav: React.FC = () => {
                     pathName === "/subscriber-rate-limit" ||
                     pathName === "/subscriber-app-group" ||
                     pathName === "/subscriber-app-group-rate-limit"
+              }
+              iconColor={"#7A5AF8"}
+              textColor="#fff"
+            />
+            <DrawerMenuItem
+              key={SideNavMenuKeysArray[14].monitorKey}
+              title="Monitor"
+              icon={"monitor"}
+              handleMenuClick={() => handleMenuClick("Monitor")}
+              active={
+                menuDrawerOpen
+                  ? subMenu === "Monitor"
+                  : pathName.includes("/container-stats")
               }
               iconColor={"#7A5AF8"}
               textColor="#fff"

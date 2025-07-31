@@ -65,6 +65,9 @@ const AppGroupRateLimit = lazy(() =>
 const SubscriberRateLimit = lazy(() =>
   import("./pages/subscriberRateLimit/SubscriberRateLimit")
 );
+const ContainerList = lazy(() => import("./pages/monitor/ContainersList"));
+const ContainerStats = lazy(() => import("./pages/monitor/ContainerStats"));
+
 
 // Wrapper component for lazy loaded routes
 const LazyWrapper = ({
@@ -185,6 +188,19 @@ const router = createBrowserRouter([
             path: "banner",
             children: [
               { index: true, element: <LazyWrapper Component={BannerList} /> },
+            ],
+          },
+          {
+            path: "monitor/containers",
+            children: [
+              {
+                index: true,
+                element: <LazyWrapper Component={ContainerList} />,
+              },
+              {
+                path: ":id/stats",
+                element: <LazyWrapper Component={ContainerStats} />,
+              },
             ],
           },
           {
