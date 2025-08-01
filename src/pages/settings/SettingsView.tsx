@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import type { JSX } from "react";
 import { useNavigate } from "react-router-dom";
 import { Main } from "../../components/buttons/drawer/InnerDrawer";
@@ -46,6 +46,8 @@ import type {
 } from "../interfaces/physical/interfaceInterfaces";
 import { getInterfaces } from "../interfaces/physical/physicalInterfaceService";
 import SystemConfigNoGms from "./SystemConfigNoGms";
+import { GridSaveAltIcon } from "@mui/x-data-grid";
+import { FileCopyOutlined } from "@mui/icons-material";
 
 interface TypoProps {
   title: string;
@@ -321,6 +323,7 @@ const SettingsView = (props: Props) => {
   const [mgmtIpFirstError, setMgmtIpFirstError] = useState<string>("");
   const [primaryIpError, setPrimaryIpError] = useState<string>("");
   const [primaryMetadataIp, setPrimaryMetadataIp] = useState<string>("");
+  const [ipAddresses, setIpAddresses] = useState<string[]>([]);
   const [primaryMetadataIpError, setPrimaryMetadataIpError] = useState<string>(
     ""
   );
@@ -332,7 +335,7 @@ const SettingsView = (props: Props) => {
     string
   >("");
   const [isSecondaryMetaDataIPEdited, setIsSecondaryMetaDataIPEdited] = useState(false);
-
+  const [showSaveButton, setShowSaveButton] = useState<boolean>(false)
   const [mang1, setMang1] = useState<string>("");
   const [mang1Error, setMang1Error] = useState<string>("");
   const [isMang1Edited, setIsMang1Edited] = useState<boolean>(false);
@@ -366,9 +369,23 @@ const SettingsView = (props: Props) => {
   useEffect(() => {
     if (interfaces.length > 0) {
       setGlobalInterfaces(interfaces);
+
+      const combinedIPs = interfaces.flatMap((intf) => {
+        const addresses: string[] = [];
+        if (intf.ipv4Address) addresses.push(intf.ipv4Address);
+        if (intf.ipv6Address) addresses.push(intf.ipv6Address);
+        return addresses;
+      });
+      console.log(combinedIPs)
+      setIpAddresses(combinedIPs);
     }
   }, [interfaces]);
+  const isFirstRender = useRef(true);
 
+  const getAvailableIPs = () => {
+
+    return ipAddresses.filter((ip) => ![mang1, meta1, meta2].includes(ip));
+  };
   const {
     data: ccsConfig,
     isLoading,
@@ -382,7 +399,7 @@ const SettingsView = (props: Props) => {
       setHostName(ccsConfig.hostname as string);
       setLocation(ccsConfig.location as string);
       setMgmtIpFirst(ccsConfig.mgmtIpFirst as string);
-      setMang1(ccsConfig.mgmtIpFirst as string)
+      // setMang1(ccsConfig.mgmtIpFirst as string)
     }
   }, [ccsConfig]);
   useEffect(() => {
@@ -420,18 +437,12 @@ const SettingsView = (props: Props) => {
   };
 
   const validateIp = (ip: string, type?: "interfaceIPv4" | "interfaceIPv6"): string => {
-    // Extract IP part and subnet part
     const parts = ip.split('/');
     const ipPart = parts[0];
     const subnetPart = parts[1];
 
-    // IPv4 regex pattern (without CIDR)
     const ipv4Regex = new RegExp(Pattern.SCTPIP);
-
-    // IPv6 regex pattern (without CIDR)
     const ipv6Regex = /^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:)|fe80:(:[0-9a-fA-F]{0,4}){0,4}%[0-9a-zA-Z]+|::(ffff(:0{1,4})?:)?((25[0-5]|(2[0-4]|1?[0-9])?[0-9])\.){3}(25[0-5]|(2[0-4]|1?[0-9])?[0-9])|([0-9a-fA-F]{1,4}:){1,4}:((25[0-5]|(2[0-4]|1?[0-9])?[0-9])\.){3}(25[0-5]|(2[0-4]|1?[0-9])?[0-9]))$/;
-
-    // Check if it's a valid IPv4 or IPv6
     const isValidIPv4 = ipv4Regex.test(ipPart);
     const isValidIPv6 = ipv6Regex.test(ipPart);
 
@@ -468,13 +479,11 @@ const SettingsView = (props: Props) => {
       }
     }
 
-    // Handle interface validation for IPv6
     if (type === "interfaceIPv6" && isValidIPv6) {
       const validPrefixes = globalInterfaces
         .map(intf => intf.ipv6Address)
         .filter(Boolean)
         .map(ip => {
-          // Extract the first 4 groups (64-bit prefix) for IPv6
           const groups = ip!.split(":");
           return groups.slice(0, 4).join(":");
         });
@@ -484,7 +493,7 @@ const SettingsView = (props: Props) => {
       }
     }
 
-    return ""; // No error - valid IP with or without subnet
+    return "";
   };
 
   const handleAutoCopyMasterChange = (
@@ -492,7 +501,7 @@ const SettingsView = (props: Props) => {
     setMasterValue: React.Dispatch<React.SetStateAction<string>>,
     setMasterErr: React.Dispatch<React.SetStateAction<string>>,
     isSlaveEdited: boolean,
-    setSlaveValue: React.Dispatch<React.SetStateAction<string>>
+    setSlaveValue?: React.Dispatch<React.SetStateAction<string>>
   ) => {
     const value = e.target.value;
     console.log("checkBalu", value);
@@ -501,7 +510,7 @@ const SettingsView = (props: Props) => {
     const err = validateIp(value);
     setMasterErr(err);
 
-    if (!isSlaveEdited) {
+    if (!isSlaveEdited && setSlaveValue) {
       setSlaveValue(value)
     }
   }
@@ -520,46 +529,9 @@ const SettingsView = (props: Props) => {
 
 
 
-  const handleChangeIp = (
-    e: any,
-    type: "interfaceIPv4" | undefined,
-    setIpValue: React.Dispatch<React.SetStateAction<string>>,
-    setError: React.Dispatch<React.SetStateAction<string>>
-  ) => {
-    const _ipValue = e.target.value;
-    setIpValue(_ipValue);
-
-    const ipRegex = new RegExp(Pattern.SCTPIP);
-    const isValid = ipRegex.test(_ipValue);
-    let errorMsg = "";
-
-    if (!isValid) {
-      errorMsg = "Please enter a valid IP";
-    } else if (type === "interfaceIPv4") {
-      // Get all valid (truthy) IPv4 addresses from globalInterfaces
-      const validPrefixes = globalInterfaces
-        .map((intf) => intf.ipv4Address)
-        .filter((ip): ip is string => Boolean(ip))
-        .map((ip) => ip.split(".").slice(0, 3).join("."));
-
-      // Check if entered IP starts with any of the valid prefixes
-      const hasMatchingPrefix = validPrefixes.some((prefix) =>
-        _ipValue.startsWith(prefix + ".")
-      );
-
-      if (!hasMatchingPrefix) {
-        errorMsg = `IP should start with one of the existing prefixes: ${[
-          ...new Set(validPrefixes),
-        ].join(", ")}.xxx`;
-      }
-    }
-
-    setError(errorMsg);
-  };
   const handleChangePort = (e: any, type: "low" | "high") => {
     const portValue = Number(e.target.value);
 
-    // Early error checks
     if (isNaN(portValue) || portValue < 0) {
       const errMsg = "Must be a positive number";
       type === "low" ? setLowPortError(errMsg) : setHighPortError(errMsg);
@@ -578,7 +550,6 @@ const SettingsView = (props: Props) => {
       return;
     }
 
-    // Logical comparison between ports
     if (type === "low") {
       if (portValue > highPort!) {
         setLowPortError("Low port must be less than high port");
@@ -587,7 +558,7 @@ const SettingsView = (props: Props) => {
 
       setLowPort(portValue);
       setLowPortError("");
-      setHighPortError(""); // clear if related error was shown
+      setHighPortError("");
     } else {
       if (portValue < lowPort!) {
         setHighPortError("High port must be greater than low port");
@@ -596,7 +567,7 @@ const SettingsView = (props: Props) => {
 
       setHighPort(portValue);
       setHighPortError("");
-      setLowPortError(""); // clear if related error was shown
+      setLowPortError("");
     }
   };
 
@@ -619,7 +590,6 @@ const SettingsView = (props: Props) => {
     },
   });
   const handleSaveDeviceSettings = (e: React.FormEvent<HTMLFormElement>) => {
-    //mutation function call
     e.preventDefault();
     mutate({ hostName, location });
   };
@@ -643,10 +613,10 @@ const SettingsView = (props: Props) => {
       showToast(errorMsg, "error");
     },
   });
-  const handleSaveConfiguration = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSaveConfiguration = (e: React.MouseEvent<HTMLButtonElement>) => {
     e.preventDefault();
     const payload: configPayload = {
-      mgmtIpFirst: mgmtIpFirst,
+      mgmtIpFirst,
       primaryCcsMgmtIp: primaryIp,
       primaryCcsMetadataIp: primaryMetadataIp,
       secondaryCcsMgmtIp: secondaryIp,
@@ -659,6 +629,7 @@ const SettingsView = (props: Props) => {
     };
     registerConfig(payload);
   };
+
 
   const resetConfigStates = () => {
     setPrimaryIp("");
@@ -728,15 +699,24 @@ const SettingsView = (props: Props) => {
   };
 
   // Helper function to get IP type for display
-  const getIPType = (iface: any) => {
-    if (iface.ipv4Address) {
-      return 'IPv4';
+  useEffect(() => {
+    if (isFirstRender.current) {
+      isFirstRender.current = false;
+      return;
     }
-    if (iface.ipv6Address) {
-      return 'IPv6';
-    }
-    return '';
-  };
+    setShowSaveButton(true);
+  }, [
+    mgmtIpFirst,
+    primaryIp,
+    primaryMetadataIp,
+    secondaryIp,
+    secondaryMetadataIp,
+    mang1,
+    meta1,
+    meta2,
+    lowPort,
+    highPort
+  ]);
   console.log(isIpv4Available);
   return apiFailed || isError || isInterfaceError ? (
     <SomethingWentWrong onRetry={handleRetryCcs} isLoading={isLoading} />
@@ -982,16 +962,73 @@ const SettingsView = (props: Props) => {
                               gap: "12px",
                             }}
                           >
-                            <TypoField
-                              title="Management IP"
-                              value={ccsConfig?.primaryCcsMgmtIp ?? "None"}
-                              isLoading={isLoading}
-                            />
-                            <TypoField
-                              title="Metadata IP"
-                              value={ccsConfig?.primaryCcsMetadataIp ?? "None"}
-                              isLoading={isLoading}
-                            />
+                            <FormControl
+                              sx={{ width: "100%", gap: "6px", flex: 1 }}
+                              error={!!primaryIpError}>
+                              <CustomOutlinedInput
+                                value={primaryIp || ""}
+                                isCustom={false}
+                                // onChange={(e) =>
+                                //   handleChangeIp(
+                                //     e,
+                                //     undefined,
+                                //     setPrimaryIp,
+                                //     setPrimaryIpError
+                                //   )
+                                // }
+                                onChange={(e) => {
+                                  handleAutoCopyMasterChange(
+                                    e,
+                                    setPrimaryIp,
+                                    setPrimaryIpError,
+                                    isSecondaryIPEdited,
+                                    setSecondaryIp
+                                  )
+                                }
+                                }
+                                label="Primary CCS Server IP"
+                                placeholder="Primary CCS Server IP"
+                                required
+                                autoFocus
+                              />
+                              <FormHelperText id="outlined-name-helper-text">
+                                {primaryIpError}
+                              </FormHelperText>
+                            </FormControl>
+                            <FormControl
+                              sx={{ width: "100%", gap: "6px", flex: 1 }}
+                              error={!!primaryMetadataIpError}
+                            >
+                              <CustomOutlinedInput
+                                value={primaryMetadataIp || ""}
+                                isCustom={false}
+                                placeholder="Metadata IP"
+                                // onChange={(e) =>
+                                //   handleChangeIp(
+                                //     e,
+                                //     undefined,
+                                //     setPrimaryMetadataIp,
+                                //     setPrimaryMetadataIpError
+                                //   )
+                                // }
+                                onChange={
+                                  (e) => {
+                                    handleAutoCopyMasterChange(
+                                      e,
+                                      setPrimaryMetadataIp,
+                                      setPrimaryMetadataIpError,
+                                      isSecondaryMetaDataIPEdited,
+                                      setSecondaryMetadataIp
+                                    )
+                                  }
+                                }
+                                label={"Metadata IP"}
+                                required
+                              />
+                              <FormHelperText id="outlined-name-helper-text">
+                                {primaryMetadataIpError}
+                              </FormHelperText>
+                            </FormControl>
                           </Box>
                         </Box>
                         <Divider
@@ -1039,16 +1076,66 @@ const SettingsView = (props: Props) => {
                               gap: "12px",
                             }}
                           >
-                            <TypoField
-                              title="Management IP"
-                              value={ccsConfig?.secondaryCcsMgmtIp ?? "None"}
-                              isLoading={isLoading}
-                            />
-                            <TypoField
-                              title="Metadata IP"
-                              value={ccsConfig?.secondaryCcsMetadataIp ?? "None"}
-                              isLoading={isLoading}
-                            />
+                            <FormControl
+                              sx={{ width: "100%", gap: "6px", flex: 1 }}
+                              error={!!secondaryIpError}
+                            >
+                              <CustomOutlinedInput
+                                value={secondaryIp}
+                                isCustom={false}
+                                placeholder="Secondary CCS Server IP"
+                                // onChange={(e) =>
+                                //   handleChangeIp(
+                                //     e,
+                                //     undefined,
+                                //     setSecondaryIp,
+                                //     setSecondaryIpError
+                                //   )
+                                // }
+                                onChange={(e) => {
+                                  handleAutoCopySlaveChange(
+                                    e,
+                                    setSecondaryIp,
+                                    setIsSecondaryIPEdited,
+                                    setSecondaryIpError
+                                  )
+                                }}
+                                label={"Secondary CCS Server IP"}
+                              />
+                              <FormHelperText id="outlined-name-helper-text">
+                                {secondaryIpError}
+                              </FormHelperText>
+                            </FormControl>
+                            <FormControl
+                              sx={{ width: "100%", gap: "6px", flex: 1 }}
+                              error={!!secondaryMetadataIpError}
+                            >
+                              <CustomOutlinedInput
+                                value={secondaryMetadataIp}
+                                isCustom={false}
+                                placeholder="Metadata IP"
+                                // onChange={(e) =>
+                                //   handleChangeIp(
+                                //     e,
+                                //     undefined,
+                                //     setSecondaryMetadataIp,
+                                //     setSecondaryMetadataIpError
+                                //   )
+                                // }
+                                onChange={(e) => {
+                                  handleAutoCopySlaveChange(
+                                    e,
+                                    setSecondaryMetadataIp,
+                                    setIsSecondaryMetaDataIPEdited,
+                                    setSecondaryMetadataIpError
+                                  )
+                                }}
+                                label={"Metadata IP"}
+                              />
+                              <FormHelperText id="outlined-name-helper-text">
+                                {secondaryMetadataIpError}
+                              </FormHelperText>
+                            </FormControl>
                           </Box>
                         </Box>
                       </Box>
@@ -1109,16 +1196,82 @@ const SettingsView = (props: Props) => {
                             alignItems: "center",
                           }}
                         >
-                          <TypoField
-                            title="Management IP-1"
-                            value={ccsConfig?.mgmtIpFirst ?? "None"}
-                            isLoading={isLoading}
-                          />
-                          <TypoField
-                            title="Management IP-2"
-                            value={ccsConfig?.mgmtIpSecond ?? "None"}
-                            isLoading={isLoading}
-                          />
+                          <FormControl
+                            sx={{ width: "100%", gap: "6px", flex: 1 }}
+                            error={!!mgmtIpFirstError}
+                          >
+                            <CustomOutlinedInput
+                              value={mgmtIpFirst || ""}
+                              isCustom={false}
+                              placeholder="Mangement IP-1"
+                              onChange={(e) =>
+                                // handleChangeIp(
+                                //   e,
+                                //   undefined,
+                                //   setMgmtIpFirst,
+                                //   setMgmtIpFirstError
+                                // )
+                                handleAutoCopyMasterChange(
+                                  e,
+                                  setMgmtIpFirst,
+                                  setMgmtIpFirstError,
+                                  isMang1Edited,
+                                  setMang1
+                                )
+
+                              }
+                              label={"Mangement IP-1"}
+                              required
+                            />
+                            <FormHelperText id="outlined-name-helper-text">
+                              {mgmtIpFirstError}
+                            </FormHelperText>
+                          </FormControl>
+
+                          <FormControl sx={{ width: "100%", gap: "6px", flex: 1 }} error={!!mang1Error}>
+                            <InputLabel id="metadata-ip-mang1-label">Mangement IP-2 *</InputLabel>
+                            <Select
+                              labelId="metadata-ip-mang1-label"
+                              id="metadata-ip-mang1"
+                              value={mang1 || ""}
+                              label="Metadata IP-1"
+                              onChange={(e) =>
+                                handleAutoCopyMasterChange(
+                                  { target: { value: e.target.value } } as React.ChangeEvent<HTMLInputElement>,
+                                  setMang1,
+                                  setMang1Error,
+                                  isMeta2Edited,
+                                  // setMeta2
+                                )
+                              }
+                              required
+                              renderValue={(selected) => selected || "Select an interface"}
+                              MenuProps={{
+                                PaperProps: {
+                                  onMouseDown: (e: React.MouseEvent<HTMLDivElement>) => e.stopPropagation(),
+                                },
+                              }}
+                            >
+                              <MenuItem value="">
+                                <em>None</em>
+                              </MenuItem>
+                              {getAvailableIPs().map((ip) => (
+                                <MenuItem
+                                  key={ip}
+                                  value={ip}
+                                  sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", pr: 1 }}
+                                >
+                                  <Box sx={{ display: "flex", flexDirection: "column", alignItems: "flex-start", flex: 1 }}>
+                                    <Box sx={{ fontWeight: 500 }}>{ip}</Box>
+                                  </Box>
+
+                                </MenuItem>
+                              ))}
+                            </Select>
+                            <FormHelperText>{mang1Error}</FormHelperText>
+                          </FormControl>
+
+
                         </Box>
                         <Box
                           sx={{
@@ -1127,16 +1280,132 @@ const SettingsView = (props: Props) => {
                             alignItems: "center",
                           }}
                         >
-                          <TypoField
-                            title="Metadata IP-1"
-                            value={ccsConfig?.metadataIpFirst ?? "None"}
-                            isLoading={isLoading}
-                          />
-                          <TypoField
-                            title="Metadata IP-2"
-                            value={ccsConfig?.metadataIpSecond ?? "None"}
-                            isLoading={isLoading}
-                          />
+                          <FormControl sx={{ width: "100%", gap: "6px", flex: 1 }} error={!!meta1Error1}>
+                            <InputLabel id="metadata-ip-meta1-label">Metadata IP-1 *</InputLabel>
+                            <Select
+                              labelId="metadata-ip-meta1-label"
+                              id="metadata-ip-meta1"
+                              value={meta1 || ""}
+                              label="Metadata IP-1"
+                              onChange={(e) =>
+                                handleAutoCopyMasterChange(
+                                  { target: { value: e.target.value } } as React.ChangeEvent<HTMLInputElement>,
+                                  setMeta1,
+                                  setMeta1Error,
+                                  isMeta2Edited,
+                                )
+                              }
+                              required
+                              renderValue={(selected) => selected || "Select an interface"}
+                              MenuProps={{
+                                PaperProps: {
+                                  onMouseDown: (e: React.MouseEvent<HTMLDivElement>) => e.stopPropagation(),
+                                },
+                              }}
+                            >
+                              <MenuItem value="">
+                                <em>None</em>
+                              </MenuItem>
+                              {getAvailableIPs().map((ip) => (
+                                <MenuItem
+                                  key={ip}
+                                  value={ip}
+                                  sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", pr: 1 }}
+                                >
+                                  <Box sx={{ display: "flex", flexDirection: "column", alignItems: "flex-start", flex: 1 }}>
+                                    <Box sx={{ fontWeight: 500 }}>{ip}</Box>
+                                  </Box>
+                                  {meta1 === ip && (
+                                    <IconButton
+                                      size="small"
+                                      onMouseDown={(e) => {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                      }}
+                                      onClick={(e) => {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                        handleAutoCopyMasterChange(
+                                          { target: { value: "" } } as React.ChangeEvent<HTMLInputElement>,
+                                          setMeta1,
+                                          setMeta1Error,
+                                          isMeta2Edited,
+                                          // setMeta2
+                                        );
+                                      }}
+                                      sx={{ ml: 1, "&:hover": { backgroundColor: "action.hover" } }}
+                                    >
+                                      <CloseIcon fontSize="small" />
+                                    </IconButton>
+                                  )}
+                                </MenuItem>
+                              ))}
+                            </Select>
+                            <FormHelperText>{meta1Error1}</FormHelperText>
+                          </FormControl>
+
+                          <FormControl sx={{ width: "100%", gap: "6px", flex: 1 }} error={!!meta2Error}>
+                            <InputLabel id="metadata-ip-2-label">Metadata IP-2</InputLabel>
+                            <Select
+                              labelId="metadata-ip-2-label"
+                              id="metadata-ip-2"
+                              value={meta2 || ""}
+                              label="Metadata IP-2"
+                              onChange={(e) =>
+                                handleAutoCopySlaveChange(
+                                  { target: { value: e.target.value } } as React.ChangeEvent<HTMLInputElement>,
+                                  setMeta2,
+                                  setIsMeta2Edited,
+                                  setMeta2Error
+                                )
+                              }
+                              renderValue={(selected) => selected || "Select an interface"}
+                              MenuProps={{
+                                PaperProps: {
+                                  onMouseDown: (e: React.MouseEvent<HTMLDivElement>) => e.stopPropagation(),
+                                },
+                              }}
+                            >
+                              <MenuItem value="">
+                                <em>None</em>
+                              </MenuItem>
+                              {getAvailableIPs().map((ip) => (
+                                <MenuItem
+                                  key={ip}
+                                  value={ip}
+                                  sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", pr: 1 }}
+                                >
+                                  <Box sx={{ display: "flex", flexDirection: "column", alignItems: "flex-start", flex: 1 }}>
+                                    <Box sx={{ fontWeight: 500 }}>{ip}</Box>
+                                  </Box>
+                                  {meta2 === ip && (
+                                    <IconButton
+                                      size="small"
+                                      onMouseDown={(e) => {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                      }}
+                                      onClick={(e) => {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                        handleAutoCopySlaveChange(
+                                          { target: { value: "" } } as React.ChangeEvent<HTMLInputElement>,
+                                          setMeta2,
+                                          setIsMeta2Edited,
+                                          setMeta2Error
+                                        );
+                                      }}
+                                      sx={{ ml: 1, "&:hover": { backgroundColor: "action.hover" } }}
+                                    >
+                                      <CloseIcon fontSize="small" />
+                                    </IconButton>
+                                  )}
+                                </MenuItem>
+                              ))}
+                            </Select>
+                            <FormHelperText>{meta2Error}</FormHelperText>
+                          </FormControl>
+
                         </Box>
                         <Box
                           sx={{
@@ -1145,16 +1414,52 @@ const SettingsView = (props: Props) => {
                             alignItems: "center",
                           }}
                         >
-                          <TypoField
-                            title="Metadata Low Port"
-                            value={ccsConfig?.ipdrLowPort ?? "None"}
-                            isLoading={isLoading}
-                          />
-                          <TypoField
-                            title="Metadata High Port"
-                            value={ccsConfig?.ipdrHighPort ?? "None"}
-                            isLoading={isLoading}
-                          />
+                          <FormControl
+                            sx={{ width: "100%", gap: "6px", flex: 1 }}
+                            error={!!highPortError}
+                          >
+                            <CustomOutlinedInput
+                              value={highPort ?? ""}
+                              type={"number"}
+                              isCustom={false}
+                              placeholder="HighPort"
+                              label={"High port"}
+                              required
+                              onChange={(e) => handleChangePort(e, "high")}
+                            />
+                            <FormHelperText
+                              id="demo-helper-text-aligned"
+                              sx={{
+                                fontSize: "12px",
+                                minHeight: "18px",
+                              }}
+                            >
+                              {highPortError}
+                            </FormHelperText>
+                          </FormControl>
+                          <FormControl
+                            sx={{ width: "100%", gap: "6px", flex: 1 }}
+                            error={!!lowPortError}
+                          >
+                            <CustomOutlinedInput
+                              value={lowPort ?? ""}
+                              type="number"
+                              isCustom={false}
+                              placeholder="Low port"
+                              label={"Low port"}
+                              onChange={(e) => handleChangePort(e, "low")}
+                              required
+                            />
+                            <FormHelperText
+                              id="demo-helper-text-aligned"
+                              sx={{
+                                fontSize: "12px",
+                                minHeight: "18px",
+                              }}
+                            >
+                              {lowPortError}
+                            </FormHelperText>
+                          </FormControl>
                         </Box>
                       </Box>
                     </Box>
@@ -1201,6 +1506,24 @@ const SettingsView = (props: Props) => {
                 </Button>
               </Box>
             )}
+            {showSaveButton && <Box display="flex" justifyContent="flex-end" gap={2} mt={3}>
+              <Button
+                variant="outlined"
+                color="inherit"
+                onClick={() => setShowSaveButton(false)}
+                startIcon={<CloseIcon />}
+              >
+                Cancel
+              </Button>
+              <Button
+                variant="contained"
+                color="primary"
+                onClick={handleSaveConfiguration}
+                startIcon={<FileCopyOutlined />}
+              >
+                Save
+              </Button>
+            </Box>}
           </Box>
         </Box>
       </Box>
@@ -1278,539 +1601,7 @@ const SettingsView = (props: Props) => {
         description="Please type"
       />
 
-      <CommonModal
-        open={openConfiguration}
-        disabledSave={disableSaveConfig}
-        dilogMaxWidth={dailogMaxWidth}
-        handleClose={() => {
-          setOpenConfiguration(false);
-          // setMgmtIpFirst("");
-          resetConfigStates();
-        }}
-        btnProps={{
-          sx: {
-            backgroundColor: '#ffa154'
-          }
-        }}
-        btnType="submit"
-        slotProps={{
-          paper: {
-            component: "form",
-            onSubmit: handleSaveConfiguration,
-          },
-        }}
-        apiLoading={requesting}
-        btntitle="register"
-      >
-        <Box
-          sx={{
-            width: "100%",
-            display: "flex",
-            flexDirection: "column",
-            gap: "16px",
-            padding: "18px 24px 24px 24px",
-          }}
-        >
-          <Box
-            sx={{
-              display: "flex",
-              flexDirection: "column",
-              gap: "10px",
-            }}
-          >
-            <Typography
-              variant="h1"
-              sx={{
-                lineHeight: "28px",
-                fontSize: "18px",
-                fontWeight: 600,
-              }}
-            >
-              CCS Configuration
-            </Typography>
-            <Box
-              sx={{
-                display: "flex",
-                flexDirection: "column",
-                gap: "8px",
-              }}
-            >
-              <Box
-                sx={{
-                  display: "flex",
-                  gap: "12px",
-                }}
-              >
 
-                <FormControl
-                  sx={{ width: "100%", gap: "6px", flex: 1 }}
-                  error={!!primaryIpError}>
-                  <CustomOutlinedInput
-                    value={primaryIp || ""}
-                    isCustom={false}
-                    // onChange={(e) =>
-                    //   handleChangeIp(
-                    //     e,
-                    //     undefined,
-                    //     setPrimaryIp,
-                    //     setPrimaryIpError
-                    //   )
-                    // }
-                    onChange={(e) => {
-                      handleAutoCopyMasterChange(
-                        e,
-                        setPrimaryIp,
-                        setPrimaryIpError,
-                        isSecondaryIPEdited,
-                        setSecondaryIp
-                      )
-                    }
-                    }
-                    label="Primary CCS Server IP"
-                    placeholder="Primary CCS Server IP"
-                    required
-                    autoFocus
-                  />
-                  <FormHelperText id="outlined-name-helper-text">
-                    {primaryIpError}
-                  </FormHelperText>
-                </FormControl>
-                <FormControl
-                  sx={{ width: "100%", gap: "6px", flex: 1 }}
-                  error={!!primaryMetadataIpError}
-                >
-                  <CustomOutlinedInput
-                    value={primaryMetadataIp || ""}
-                    isCustom={false}
-                    placeholder="Metadata IP"
-                    // onChange={(e) =>
-                    //   handleChangeIp(
-                    //     e,
-                    //     undefined,
-                    //     setPrimaryMetadataIp,
-                    //     setPrimaryMetadataIpError
-                    //   )
-                    // }
-                    onChange={
-                      (e) => {
-                        handleAutoCopyMasterChange(
-                          e,
-                          setPrimaryMetadataIp,
-                          setPrimaryMetadataIpError,
-                          isSecondaryMetaDataIPEdited,
-                          setSecondaryMetadataIp
-                        )
-                      }
-                    }
-                    label={"Metadata IP"}
-                    required
-                  />
-                  <FormHelperText id="outlined-name-helper-text">
-                    {primaryMetadataIpError}
-                  </FormHelperText>
-                </FormControl>
-              </Box>
-              <Box
-                sx={{
-                  display: "flex",
-                  gap: "12px",
-                }}
-              >
-                <FormControl
-                  sx={{ width: "100%", gap: "6px", flex: 1 }}
-                  error={!!secondaryIpError}
-                >
-                  <CustomOutlinedInput
-                    value={secondaryIp}
-                    isCustom={false}
-                    placeholder="Secondary CCS Server IP"
-                    // onChange={(e) =>
-                    //   handleChangeIp(
-                    //     e,
-                    //     undefined,
-                    //     setSecondaryIp,
-                    //     setSecondaryIpError
-                    //   )
-                    // }
-                    onChange={(e) => {
-                      handleAutoCopySlaveChange(
-                        e,
-                        setSecondaryIp,
-                        setIsSecondaryIPEdited,
-                        setSecondaryIpError
-                      )
-                    }}
-                    label={"Secondary CCS Server IP"}
-                  />
-                  <FormHelperText id="outlined-name-helper-text">
-                    {secondaryIpError}
-                  </FormHelperText>
-                </FormControl>
-                <FormControl
-                  sx={{ width: "100%", gap: "6px", flex: 1 }}
-                  error={!!secondaryMetadataIpError}
-                >
-                  <CustomOutlinedInput
-                    value={secondaryMetadataIp}
-                    isCustom={false}
-                    placeholder="Metadata IP"
-                    // onChange={(e) =>
-                    //   handleChangeIp(
-                    //     e,
-                    //     undefined,
-                    //     setSecondaryMetadataIp,
-                    //     setSecondaryMetadataIpError
-                    //   )
-                    // }
-                    onChange={(e) => {
-                      handleAutoCopySlaveChange(
-                        e,
-                        setSecondaryMetadataIp,
-                        setIsSecondaryMetaDataIPEdited,
-                        setSecondaryMetadataIpError
-                      )
-                    }}
-                    label={"Metadata IP"}
-                  />
-                  <FormHelperText id="outlined-name-helper-text">
-                    {secondaryMetadataIpError}
-                  </FormHelperText>
-                </FormControl>
-              </Box>
-            </Box>
-          </Box>
-          <Box
-            sx={{
-              display: "flex",
-              flexDirection: "column",
-              gap: "10px",
-            }}
-          >
-            <Typography
-              variant="h1"
-              sx={{
-                lineHeight: "28px",
-                fontSize: "18px",
-                fontWeight: 600,
-              }}
-            >
-              AIG Configuration
-            </Typography>
-            <Box
-              sx={{
-                display: "flex",
-                flexDirection: "column",
-                gap: "12px",
-              }}
-            >
-              <FormControl
-                sx={{ width: "100%", gap: "6px", flex: 1 }}
-                error={!!mgmtIpFirstError}
-              >
-                <CustomOutlinedInput
-                  value={mgmtIpFirst || ""}
-                  isCustom={false}
-                  placeholder="Mangement IP-1"
-                  onChange={(e) =>
-                    // handleChangeIp(
-                    //   e,
-                    //   undefined,
-                    //   setMgmtIpFirst,
-                    //   setMgmtIpFirstError
-                    // )
-                    handleAutoCopyMasterChange(
-                      e,
-                      setMgmtIpFirst,
-                      setMgmtIpFirstError,
-                      isMang1Edited,
-                      setMang1
-                    )
-
-                  }
-                  label={"Mangement IP-1"}
-                  required
-                />
-                <FormHelperText id="outlined-name-helper-text">
-                  {mgmtIpFirstError}
-                </FormHelperText>
-              </FormControl>
-              <FormControl
-                sx={{ width: "100%", gap: "6px", flex: 1 }}
-                error={!!mang1Error}
-              >
-                <CustomOutlinedInput
-                  value={mang1 || ""}
-                  isCustom={false}
-                  placeholder="Mangement IP-2"
-                  onChange={(e) =>
-                    // handleChangeIp(e, undefined, setMang1, setMang1Error)
-                    handleAutoCopySlaveChange(
-                      e,
-                      setMang1,
-                      setIsMang1Edited,
-                      setMang1Error
-                    )
-                  }
-                  label={"Mangement IP-2"}
-                />
-                <FormHelperText id="outlined-name-helper-text">
-                  {mang1Error}
-                </FormHelperText>
-              </FormControl>
-              <FormControl
-                sx={{ width: "100%", gap: "6px", flex: 1 }}
-                error={!!meta1Error1}
-              >
-                <InputLabel id="metadata-ip-1-label">Metadata IP-1 *</InputLabel>
-
-
-                <Select
-                  labelId="metadata-ip-1-label"
-                  id="metadata-ip-1"
-                  value={meta1 || ""}
-                  label="Metadata IP-1"
-                  onChange={(e) => {
-                    handleAutoCopyMasterChange(
-                      { target: { value: e.target.value } } as React.ChangeEvent<HTMLInputElement>,
-                      setMeta1,
-                      setMeta1Error,
-                      isMeta2Edited,
-                      setMeta2
-                    );
-                  }}
-                  required
-                  renderValue={(selected) => {
-                    return selected || "Select an interface";
-                  }}
-                  MenuProps={{
-                    PaperProps: {
-                      onMouseDown: (e: React.MouseEvent<HTMLDivElement>) => {
-                        e.stopPropagation(); // Prevent dropdown from closing when clicking inside
-                      }
-                    }
-                  }}
-
-                >
-                  {globalInterfaces
-                    .filter(
-                      (iface) =>
-                        iface.linkSpeed !== '100G' &&
-                        iface.portMode === 'L3' &&
-                        iface.datapathTag === 'none' &&
-                        (iface.ipv4Address || iface.ipv6Address) &&
-                        getDisplayIP(iface) !== meta2
-                    )
-                    .map((iface) => {
-                      const displayIP = getDisplayIP(iface);
-                      const ipType = getIPType(iface);
-
-                      return (
-                        <MenuItem
-                          key={iface.name}
-                          value={displayIP || ""}
-                          sx={{
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                            alignItems: 'center',
-                            pr: 1
-                          }}
-                        >
-                          <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', flex: 1 }}>
-                            <Box sx={{ fontWeight: 500 }}>
-                              {iface.name}
-                            </Box>
-                            <Box sx={{ fontSize: '0.875rem', color: 'text.secondary' }}>
-                              {displayIP} ({ipType})
-                            </Box>
-                          </Box>
-                          {meta1 === displayIP && (
-                            <IconButton
-                              size="small"
-                              onMouseDown={(e) => {
-                                e.preventDefault();
-                                e.stopPropagation();
-                              }}
-                              onClick={(e) => {
-                                e.preventDefault();
-                                e.stopPropagation();
-                                // Clear the selection but don't close dropdown
-                                handleAutoCopyMasterChange(
-                                  { target: { value: '' } } as React.ChangeEvent<HTMLInputElement>,
-                                  setMeta1,
-                                  setMeta1Error,
-                                  isMeta2Edited,
-                                  setMeta2
-                                );
-                              }}
-                              sx={{
-                                ml: 1,
-                                '&:hover': {
-                                  backgroundColor: 'action.hover'
-                                }
-                              }}
-                            >
-                              <CloseIcon fontSize="small" />
-                            </IconButton>
-                          )}
-                        </MenuItem>
-                      );
-                    })}
-                </Select>
-                <FormHelperText id="outlined-name-helper-text">
-                  {meta1Error1}
-                </FormHelperText>
-              </FormControl>
-              <FormControl
-                sx={{ width: "100%", gap: "6px", flex: 1 }}
-                error={!!meta2Error}
-              >
-                <InputLabel id="metadata-ip-2-label">Metadata IP-2</InputLabel>
-                <Select
-                  labelId="metadata-ip-2-label"
-                  id="metadata-ip-2"
-                  value={meta2 || ""}
-                  label="Metadata IP-2"
-                  renderValue={(selected) => {
-                    return selected || "Select an interface";
-                  }}
-                  onChange={(e) => {
-                    handleAutoCopySlaveChange(
-                      { target: { value: e.target.value } } as React.ChangeEvent<HTMLInputElement>,
-                      setMeta2,
-                      setIsMeta2Edited,
-                      setMeta2Error
-                    );
-                  }}
-                >
-                  {globalInterfaces
-                    .filter(
-                      (iface) => {
-                        const displayIP = getDisplayIP(iface);
-                        return iface.linkSpeed !== '100G' &&
-                          iface.portMode === 'L3' &&
-                          iface.datapathTag === 'none' &&
-                          (iface.ipv4Address || iface.ipv6Address) && // Check for either IPv4 or IPv6
-                          displayIP !== meta1; // Don't show the IP selected in metadata-ip-1
-                      }
-                    )
-                    .map((iface) => {
-                      const displayIP = getDisplayIP(iface);
-                      const ipType = getIPType(iface);
-
-                      return (
-                        <MenuItem
-                          key={iface.name}
-                          value={displayIP || ""}
-                          sx={{
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                            alignItems: 'center',
-                            pr: 1
-                          }}
-                        >
-                          <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', flex: 1 }}>
-                            <Box sx={{ fontWeight: 500 }}>
-                              {iface.name}
-                            </Box>
-                            <Box sx={{ fontSize: '0.875rem', color: 'text.secondary' }}>
-                              {displayIP} ({ipType})
-                            </Box>
-                          </Box>
-                          {meta2 === displayIP && (
-                            <IconButton
-                              size="small"
-                              onMouseDown={(e) => {
-                                e.preventDefault();
-                                e.stopPropagation();
-                              }}
-                              onClick={(e) => {
-                                e.preventDefault();
-                                e.stopPropagation();
-                                // Clear the selection but don't close dropdown
-                                handleAutoCopySlaveChange(
-                                  { target: { value: '' } } as React.ChangeEvent<HTMLInputElement>,
-                                  setMeta2,
-                                  setIsMeta2Edited,
-                                  setMeta2Error
-                                );
-                              }}
-                              sx={{
-                                ml: 1,
-                                '&:hover': {
-                                  backgroundColor: 'action.hover'
-                                }
-                              }}
-                            >
-                              <CloseIcon fontSize="small" />
-                            </IconButton>
-                          )}
-                        </MenuItem>
-                      );
-                    })}
-                </Select>
-                <FormHelperText id="outlined-name-helper-text">
-                  {meta2Error}
-                </FormHelperText>
-              </FormControl>
-              <Box
-                sx={{
-                  width: "100%",
-                  display: "flex",
-                  gap: "12px",
-                  alignItems: "center",
-                }}
-              >
-                <FormControl
-                  sx={{ width: "100%", gap: "6px", flex: 1 }}
-                  error={!!highPortError}
-                >
-                  <CustomOutlinedInput
-                    value={highPort ?? ""}
-                    type={"number"}
-                    isCustom={false}
-                    placeholder="HighPort"
-                    label={"High port"}
-                    required
-                    onChange={(e) => handleChangePort(e, "high")}
-                  />
-                  <FormHelperText
-                    id="demo-helper-text-aligned"
-                    sx={{
-                      fontSize: "12px",
-                      minHeight: "18px",
-                    }}
-                  >
-                    {highPortError}
-                  </FormHelperText>
-                </FormControl>
-                <FormControl
-                  sx={{ width: "100%", gap: "6px", flex: 1 }}
-                  error={!!lowPortError}
-                >
-                  <CustomOutlinedInput
-                    value={lowPort ?? ""}
-                    type="number"
-                    isCustom={false}
-                    placeholder="Low port"
-                    label={"Low port"}
-                    onChange={(e) => handleChangePort(e, "low")}
-                    required
-                  />
-                  <FormHelperText
-                    id="demo-helper-text-aligned"
-                    sx={{
-                      fontSize: "12px",
-                      minHeight: "18px",
-                    }}
-                  >
-                    {lowPortError}
-                  </FormHelperText>
-                </FormControl>
-              </Box>
-            </Box>
-          </Box>
-        </Box>
-      </CommonModal >
     </Main>
   );
 };
