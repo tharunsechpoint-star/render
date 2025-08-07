@@ -1,9 +1,16 @@
+
+export enum CcsStatusEnum {
+  REGISTRATION_PENDING = 'REGISTRATION_PENDING',
+  REGISTRATION_ACCEPTED = 'REGISTRATION_ACCEPTED',
+  DEREGISTRATION_PENDING = 'DEREGISTRATION_PENDING'
+}
+
 export interface ccsConfig {
   id: number;
   hostname: string | null;
   location: string | null;
   deviceSerialNumber: number | null;
-  ccsStatus: boolean | null;
+  ccsStatus: CcsStatusEnum | null;
   serverStatus: boolean ;
   mgmtIpFirst: string;
   mgmtIpSecond: string | null;

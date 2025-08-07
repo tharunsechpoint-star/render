@@ -55,6 +55,7 @@ import SomethingWentWrong from "../../components/SomethingWentWrong";
 import type { Theme } from "@emotion/react";
 import { byteToUnitConverterGraph, getFormattedDate } from "../../common/helper/helper";
 import AppDrawer from "../../components/AppDrawer";
+import { CcsStatusEnum } from "../settings/settingsInterface";
 
 const CustomNoRowsOverlay = (
   disabled: boolean,
@@ -981,7 +982,7 @@ const handleRemoveFile = (fileName: string) => {
             color={"error"}
             handleOnclick={handleOpenConfirmFile}
             disabled={
-              ccsConfig?.ccsStatus ||
+             ccsConfig?.ccsStatus===CcsStatusEnum.REGISTRATION_ACCEPTED ||
               selectedFiles?.length === 0 ||
               selectedFilesApplied?.length > 0
             }
