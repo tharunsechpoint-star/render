@@ -90,6 +90,7 @@ import { CheckCircleOutline } from "@mui/icons-material";
 import { act } from "@testing-library/react";
 import LocalServerFilesModal from "../../components/modal/LocalServerFilesModal";
 import ByPassComponent from "./ByPassComponent";
+import { CcsStatusEnum } from "../settings/settingsInterface";
 
 const CustomNoRowsOverlay = (
   category: string | undefined,
@@ -1605,7 +1606,7 @@ const UrlFileUpload = () => {
                 color={"error"}
                 handleOnclick={handleOpenConfirmFile}
                 disabled={
-                   ccsConfig?.ccsStatus ||
+                   ccsConfig?.ccsStatus===CcsStatusEnum.REGISTRATION_ACCEPTED ||
                   selectedFiles[activeTab.name].length === 0 ||
                   selectedFilesApplied[activeTab.name].length > 0
                 }
