@@ -35,8 +35,8 @@ import type {
 import { useNavigate, useLocation } from "react-router-dom";
 import ConfirmModal from "../../components/ConfirmModal";
 import { useSelectionManager } from "../../hooks/useSelectionManager";
-import { useCcsConfig } from "../../hooks/useCcsConfig";
 import SomethingWentWrong from "../../components/SomethingWentWrong";
+import { useZustandStore } from "../../context/zustandStore";
 
 type Props = {};
 
@@ -61,13 +61,7 @@ const AppGroupRateLimit = (props: Props) => {
     id: 0,
   });
   const [apiFailed, setApiFailed] = useState(false);
-   const {
-      data: ccsConfig,
-      isLoading: ccsLoading,
-      isError: ccsError,
-      refetch: refetchCcs,
-      isSuccess: ccsSuccess,
-    } = useCcsConfig();
+  const {isCCsConnected} = useZustandStore();
   // Use custom selection hook for better performance
   const {
     selectedCount,
@@ -161,7 +155,7 @@ const AppGroupRateLimit = (props: Props) => {
               <IconButton
                 size="small"
                 onClick={() => handleEditSubscriber(params.row)}
-                disabled={!!ccsConfig?.ccsStatus}
+                disabled={isCCsConnected}
               >
                 <SvgComponent
                   icon="edit"
@@ -257,17 +251,16 @@ const AppGroupRateLimit = (props: Props) => {
   const handleRetry = () => {
     setApiFailed(true);
     refetch();
-    refetchCcs();
   };
 
   useEffect(()=>{
-    if(isSuccess && ccsSuccess){
+    if(isSuccess){
       setApiFailed(false);
     }
-  },[isSuccess,ccsSuccess])
+  },[isSuccess])
 
-  return apiFailed || ccsError || isError ? (
-    <SomethingWentWrong onRetry={handleRetry} isLoading={isLoading || ccsLoading}/>
+  return apiFailed || isError ? (
+    <SomethingWentWrong onRetry={handleRetry} isLoading={isLoading}/>
   ) : (
     <Main
       open={true}
@@ -336,7 +329,7 @@ const AppGroupRateLimit = (props: Props) => {
               icon="add"
               color={"primary"}
               handleOnclick={() => setOpenCreateModal(true)}
-              disabled={!!ccsConfig?.ccsStatus}
+              disabled={isCCsConnected}
             />
           </Box>
         )}
@@ -373,7 +366,7 @@ const AppGroupRateLimit = (props: Props) => {
                   icon="delete"
                   color={"error"}
                   disabled={
-                    !!ccsConfig?.ccsStatus ||
+                    isCCsConnected ||
                     getSelectedArray().length === 0 ||
                     deleteLoading
                   }
@@ -394,7 +387,7 @@ const AppGroupRateLimit = (props: Props) => {
           <CommonDataGridTable
             rows={allAppGroupRateLimit}
             columns={column}
-            loading={ccsLoading || isLoading}
+            loading={isLoading}
             tablePaginationProps={{
               page,
               count: data?.total || 0, // Use the total count from API
@@ -421,7 +414,7 @@ const AppGroupRateLimit = (props: Props) => {
                       handleOnclick={() => {
                         setOpenCreateModal(true);
                       }}
-                      disabled={!!ccsConfig?.ccsStatus}
+                      disabled={isCCsConnected}
                     />
                   }
                 />

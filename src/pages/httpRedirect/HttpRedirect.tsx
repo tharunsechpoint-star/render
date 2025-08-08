@@ -39,13 +39,14 @@ import type {
 } from "../webFiltering/UrlInterface";
 import { useToast } from "../../components/snackBar/SnackBarComponent";
 import { CheckCircleOutline } from "@mui/icons-material";
-import { useCcsConfig, useLocalServerFile } from "../../hooks/useCcsConfig";
+import { useLocalServerFile } from "../../hooks/useCcsConfig";
 import LocalServerFilesModal from "../../components/modal/LocalServerFilesModal";
 import { debounce } from "lodash";
 import ConfirmModal from "../../components/ConfirmModal";
 import ConfirmSelectedDailog from "../../components/ConfirmSelectedDailog";
 import HeaderBtn from "../../components/header/HeaderBtn";
 import SomethingWentWrong from "../../components/SomethingWentWrong";
+import { useZustandStore } from "../../context/zustandStore";
 
 const CustomNoRowsOverlay = (
   disabled: boolean,
@@ -123,13 +124,7 @@ const HttpRedirect = (props: Props) => {
     open: boolean;
   } | null>(null);
   const [apiFailed, setApiFailed] = useState<boolean>(false);
-  const {
-    data: ccsConfig,
-    isLoading: ccsLoading,
-    isError: ccsError,
-    error,
-    refetch: refetchCcs,
-  } = useCcsConfig();
+  const {isCCsConnected} = useZustandStore();
 
   const {
     data,
@@ -369,7 +364,7 @@ const HttpRedirect = (props: Props) => {
                 },
               }}
               fileName={params.row.name}
-              disabled={!!ccsConfig?.ccsStatus}
+              disabled={!isCCsConnected}
             />
           </Box>
         </Box>
@@ -626,7 +621,7 @@ const HttpRedirect = (props: Props) => {
         slots={{
           noRowsOverlay: () =>
             CustomNoRowsOverlay(
-              !!ccsConfig?.ccsStatus,
+              isCCsConnected,
               handleLocalServer,
               onSuccess
             ),

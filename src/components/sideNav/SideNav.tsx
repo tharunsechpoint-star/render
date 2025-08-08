@@ -289,7 +289,7 @@ const SideNav: React.FC = () => {
                     pathName === "/dpi-firewall/view" ||
                     pathName === "/dpi-firewall-policy" ||
                     pathName === "/dpi-firewall-policy/view" ||
-                    pathName === "/dpi-firewall-policy/create"||
+                    pathName === "/dpi-firewall-policy/create" ||
                     pathName === "/subscriber-profile" ||
                     pathName === "/subscriber-rate-limit" ||
                     pathName === "/subscriber-app-group" ||
@@ -306,7 +306,7 @@ const SideNav: React.FC = () => {
               active={
                 menuDrawerOpen
                   ? subMenu === "Monitor"
-                  : pathName.includes("/container-stats")
+                  : pathName.includes("/monitor/containers")
               }
               iconColor={"#7A5AF8"}
               textColor="#fff"
@@ -335,7 +335,7 @@ const SideNav: React.FC = () => {
               active={
                 menuDrawerOpen
                   ? subMenu === "Logs"
-                  : pathName.includes("/logs") || 
+                  : pathName.includes("/logs") ||
                     pathName.includes("/packet-capture")
               }
               iconColor={colors.green[500]}

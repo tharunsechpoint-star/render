@@ -2,7 +2,7 @@ import { Fragment, useCallback, useEffect, useState } from "react";
 import type { JSX } from "react";
 import { useNavigate } from "react-router-dom";
 import { Main } from "../../components/buttons/drawer/InnerDrawer";
-import CloseIcon from '@mui/icons-material/Close';
+import CloseIcon from "@mui/icons-material/Close";
 import {
   Box,
   Button,
@@ -46,6 +46,7 @@ import type {
 } from "../interfaces/physical/interfaceInterfaces";
 import { getInterfaces } from "../interfaces/physical/physicalInterfaceService";
 import SystemConfigNoGms from "./SystemConfigNoGms";
+import { useZustandStore } from "../../context/zustandStore";
 
 interface TypoProps {
   title: string;
@@ -312,8 +313,6 @@ const SettingsView = (props: Props) => {
   const [deviceIdInput, setDeviceIdInput] = useState("");
   const [isDeviceIdValid, setIsDeviceIdValid] = useState(false);
 
-
-
   const [hostName, setHostName] = useState<string>("");
   const [location, setLocation] = useState<string>("");
   const [primaryIp, setPrimaryIp] = useState<string>("");
@@ -321,17 +320,17 @@ const SettingsView = (props: Props) => {
   const [mgmtIpFirstError, setMgmtIpFirstError] = useState<string>("");
   const [primaryIpError, setPrimaryIpError] = useState<string>("");
   const [primaryMetadataIp, setPrimaryMetadataIp] = useState<string>("");
-  const [primaryMetadataIpError, setPrimaryMetadataIpError] = useState<string>(
-    ""
-  );
+  const [primaryMetadataIpError, setPrimaryMetadataIpError] =
+    useState<string>("");
   const [secondaryIp, setSecondaryIp] = useState<string>("");
   const [secondaryIpError, setSecondaryIpError] = useState<string>("");
-  const [isSecondaryIPEdited, setIsSecondaryIPEdited] = useState<boolean>(false);
+  const [isSecondaryIPEdited, setIsSecondaryIPEdited] =
+    useState<boolean>(false);
   const [secondaryMetadataIp, setSecondaryMetadataIp] = useState<string>("");
-  const [secondaryMetadataIpError, setSecondaryMetadataIpError] = useState<
-    string
-  >("");
-  const [isSecondaryMetaDataIPEdited, setIsSecondaryMetaDataIPEdited] = useState(false);
+  const [secondaryMetadataIpError, setSecondaryMetadataIpError] =
+    useState<string>("");
+  const [isSecondaryMetaDataIPEdited, setIsSecondaryMetaDataIPEdited] =
+    useState(false);
 
   const [mang1, setMang1] = useState<string>("");
   const [mang1Error, setMang1Error] = useState<string>("");
@@ -340,11 +339,12 @@ const SettingsView = (props: Props) => {
   const [meta1Error1, setMeta1Error] = useState<string>("");
   const [meta2, setMeta2] = useState<string>("");
   const [meta2Error, setMeta2Error] = useState<string>("");
-  const [isMeta2Edited, setIsMeta2Edited] = useState<boolean>(false)
+  const [isMeta2Edited, setIsMeta2Edited] = useState<boolean>(false);
   const [lowPort, setLowPort] = useState<number>(12000);
   const [lowPortError, setLowPortError] = useState<string>("");
   const [highPort, setHighPort] = useState<number>(13000);
   const [highPortError, setHighPortError] = useState<string>("");
+  const { isCCsConnected, setIsCCsConnected } = useZustandStore();
 
   const {
     data: interfaces = [],
@@ -382,7 +382,15 @@ const SettingsView = (props: Props) => {
       setHostName(ccsConfig.hostname as string);
       setLocation(ccsConfig.location as string);
       setMgmtIpFirst(ccsConfig.mgmtIpFirst as string);
-      setMang1(ccsConfig.mgmtIpFirst as string)
+      setMang1(ccsConfig.mgmtIpFirst as string);
+      if (
+        ccsConfig?.ccsStatus === "REGISTRATION_ACCEPTED" ||
+        ccsConfig?.ccsStatus === "DEREGISTRATION_PENDING"
+      ) {
+        setIsCCsConnected(true);
+      } else {
+        setIsCCsConnected(false);
+      }
     }
   }, [ccsConfig]);
   useEffect(() => {
@@ -419,9 +427,12 @@ const SettingsView = (props: Props) => {
     setLocation(_location);
   };
 
-  const validateIp = (ip: string, type?: "interfaceIPv4" | "interfaceIPv6"): string => {
+  const validateIp = (
+    ip: string,
+    type?: "interfaceIPv4" | "interfaceIPv6"
+  ): string => {
     // Extract IP part and subnet part
-    const parts = ip.split('/');
+    const parts = ip.split("/");
     const ipPart = parts[0];
     const subnetPart = parts[1];
 
@@ -429,7 +440,8 @@ const SettingsView = (props: Props) => {
     const ipv4Regex = new RegExp(Pattern.SCTPIP);
 
     // IPv6 regex pattern (without CIDR)
-    const ipv6Regex = /^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:)|fe80:(:[0-9a-fA-F]{0,4}){0,4}%[0-9a-zA-Z]+|::(ffff(:0{1,4})?:)?((25[0-5]|(2[0-4]|1?[0-9])?[0-9])\.){3}(25[0-5]|(2[0-4]|1?[0-9])?[0-9])|([0-9a-fA-F]{1,4}:){1,4}:((25[0-5]|(2[0-4]|1?[0-9])?[0-9])\.){3}(25[0-5]|(2[0-4]|1?[0-9])?[0-9]))$/;
+    const ipv6Regex =
+      /^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:)|fe80:(:[0-9a-fA-F]{0,4}){0,4}%[0-9a-zA-Z]+|::(ffff(:0{1,4})?:)?((25[0-5]|(2[0-4]|1?[0-9])?[0-9])\.){3}(25[0-5]|(2[0-4]|1?[0-9])?[0-9])|([0-9a-fA-F]{1,4}:){1,4}:((25[0-5]|(2[0-4]|1?[0-9])?[0-9])\.){3}(25[0-5]|(2[0-4]|1?[0-9])?[0-9]))$/;
 
     // Check if it's a valid IPv4 or IPv6
     const isValidIPv4 = ipv4Regex.test(ipPart);
@@ -459,28 +471,32 @@ const SettingsView = (props: Props) => {
     // Handle interface validation for IPv4
     if (type === "interfaceIPv4" && isValidIPv4) {
       const validPrefixes = globalInterfaces
-        .map(intf => intf.ipv4Address)
+        .map((intf) => intf.ipv4Address)
         .filter(Boolean)
-        .map(ip => ip!.split(".").slice(0, 3).join("."));
+        .map((ip) => ip!.split(".").slice(0, 3).join("."));
 
-      if (!validPrefixes.some(prefix => ipPart.startsWith(prefix + "."))) {
-        return `IP should start with one of: ${[...new Set(validPrefixes)].join(", ")}.xxx`;
+      if (!validPrefixes.some((prefix) => ipPart.startsWith(prefix + "."))) {
+        return `IP should start with one of: ${[...new Set(validPrefixes)].join(
+          ", "
+        )}.xxx`;
       }
     }
 
     // Handle interface validation for IPv6
     if (type === "interfaceIPv6" && isValidIPv6) {
       const validPrefixes = globalInterfaces
-        .map(intf => intf.ipv6Address)
+        .map((intf) => intf.ipv6Address)
         .filter(Boolean)
-        .map(ip => {
+        .map((ip) => {
           // Extract the first 4 groups (64-bit prefix) for IPv6
           const groups = ip!.split(":");
           return groups.slice(0, 4).join(":");
         });
 
-      if (!validPrefixes.some(prefix => ipPart.startsWith(prefix + ":"))) {
-        return `IPv6 should start with one of: ${[...new Set(validPrefixes)].join(", ")}:xxxx:xxxx:xxxx:xxxx`;
+      if (!validPrefixes.some((prefix) => ipPart.startsWith(prefix + ":"))) {
+        return `IPv6 should start with one of: ${[
+          ...new Set(validPrefixes),
+        ].join(", ")}:xxxx:xxxx:xxxx:xxxx`;
       }
     }
 
@@ -496,29 +512,28 @@ const SettingsView = (props: Props) => {
   ) => {
     const value = e.target.value;
     console.log("checkBalu", value);
-    setMasterValue(value)
+    setMasterValue(value);
 
     const err = validateIp(value);
     setMasterErr(err);
 
     if (!isSlaveEdited) {
-      setSlaveValue(value)
+      setSlaveValue(value);
     }
-  }
+  };
 
-  const handleAutoCopySlaveChange = (e: any,
+  const handleAutoCopySlaveChange = (
+    e: any,
     setSlaveValue: React.Dispatch<React.SetStateAction<string>>,
     setIsSlaveEdited: React.Dispatch<React.SetStateAction<boolean>>,
     setSlaveErr: React.Dispatch<React.SetStateAction<string>>
   ) => {
     const value = e.target.value;
-    setSlaveValue(value)
-    setIsSlaveEdited(true)
+    setSlaveValue(value);
+    setIsSlaveEdited(true);
 
-    setSlaveErr(validateIp(value))
-  }
-
-
+    setSlaveErr(validateIp(value));
+  };
 
   const handleChangeIp = (
     e: any,
@@ -730,12 +745,12 @@ const SettingsView = (props: Props) => {
   // Helper function to get IP type for display
   const getIPType = (iface: any) => {
     if (iface.ipv4Address) {
-      return 'IPv4';
+      return "IPv4";
     }
     if (iface.ipv6Address) {
-      return 'IPv6';
+      return "IPv6";
     }
-    return '';
+    return "";
   };
   console.log(isIpv4Available);
   return apiFailed || isError || isInterfaceError ? (
@@ -858,10 +873,10 @@ const SettingsView = (props: Props) => {
                 editButtonProps={{
                   disabled:
                     ccsConfig?.hostname !== null &&
-                      ccsConfig?.location !== null &&
-                      ccsConfig?.location !== "" &&
-                      ccsConfig?.primaryCcsMgmtIp === null &&
-                      isIpv4Available
+                    ccsConfig?.location !== null &&
+                    ccsConfig?.location !== "" &&
+                    ccsConfig?.primaryCcsMgmtIp === null &&
+                    isIpv4Available
                       ? false
                       : true,
                 }}
@@ -869,14 +884,14 @@ const SettingsView = (props: Props) => {
                   ccsConfig?.hostname === null && ccsConfig?.location === null
                     ? "Please Enter hostname and location"
                     : isIpv4Available
-                      ? ""
-                      : "Please add an IP to ur interface"
+                    ? ""
+                    : "Please add an IP to ur interface"
                 }
                 handleEdit={() => {
                   const isValid = Boolean(
                     ccsConfig?.hostname !== null &&
-                    ccsConfig?.location !== null &&
-                    ccsConfig?.primaryCcsMgmtIp === null
+                      ccsConfig?.location !== null &&
+                      ccsConfig?.primaryCcsMgmtIp === null
                   );
                   if (isValid) {
                     handleOpenConfiguration();
@@ -889,7 +904,7 @@ const SettingsView = (props: Props) => {
                 // showDelete={!!ccsConfig?.primaryCcsMgmtIp}
                 showDelete={false}
                 handleDelete={handleOpenDeleteConfig}
-                isCcsConnected={ccsConfig?.ccsStatus}
+                isCcsConnected={isCCsConnected}
                 childComponent={
                   <Box
                     sx={{
@@ -1046,7 +1061,9 @@ const SettingsView = (props: Props) => {
                             />
                             <TypoField
                               title="Metadata IP"
-                              value={ccsConfig?.secondaryCcsMetadataIp ?? "None"}
+                              value={
+                                ccsConfig?.secondaryCcsMetadataIp ?? "None"
+                              }
                               isLoading={isLoading}
                             />
                           </Box>
@@ -1180,21 +1197,21 @@ const SettingsView = (props: Props) => {
                     <SvgComponent
                       icon="delete"
                       style={{
-                        fill: '#fff',
-                        width: '16px',
-                        height: '16px',
+                        fill: "#fff",
+                        width: "16px",
+                        height: "16px",
                       }}
                     />
                   }
                   sx={{
-                    color: '#fff',
-                    borderColor: '#D92D20',
-                    textTransform: 'none',
-                    fontSize: '14px',
+                    color: "#fff",
+                    borderColor: "#D92D20",
+                    textTransform: "none",
+                    fontSize: "14px",
                     fontWeight: 600,
-                    lineHeight: '20px',
-                    padding: '10px 16px',
-                    borderRadius: '8px',
+                    lineHeight: "20px",
+                    padding: "10px 16px",
+                    borderRadius: "8px",
                   }}
                 >
                   Deregister
@@ -1214,8 +1231,8 @@ const SettingsView = (props: Props) => {
         dilogMaxWidth={dailogMaxWidth}
         btnProps={{
           sx: {
-            backgroundColor: '#ffa154'
-          }
+            backgroundColor: "#ffa154",
+          },
         }}
         btnType="submit"
         slotProps={{
@@ -1289,8 +1306,8 @@ const SettingsView = (props: Props) => {
         }}
         btnProps={{
           sx: {
-            backgroundColor: '#ffa154'
-          }
+            backgroundColor: "#ffa154",
+          },
         }}
         btnType="submit"
         slotProps={{
@@ -1341,10 +1358,10 @@ const SettingsView = (props: Props) => {
                   gap: "12px",
                 }}
               >
-
                 <FormControl
                   sx={{ width: "100%", gap: "6px", flex: 1 }}
-                  error={!!primaryIpError}>
+                  error={!!primaryIpError}
+                >
                   <CustomOutlinedInput
                     value={primaryIp || ""}
                     isCustom={false}
@@ -1363,9 +1380,8 @@ const SettingsView = (props: Props) => {
                         setPrimaryIpError,
                         isSecondaryIPEdited,
                         setSecondaryIp
-                      )
-                    }
-                    }
+                      );
+                    }}
                     label="Primary CCS Server IP"
                     placeholder="Primary CCS Server IP"
                     required
@@ -1391,17 +1407,15 @@ const SettingsView = (props: Props) => {
                     //     setPrimaryMetadataIpError
                     //   )
                     // }
-                    onChange={
-                      (e) => {
-                        handleAutoCopyMasterChange(
-                          e,
-                          setPrimaryMetadataIp,
-                          setPrimaryMetadataIpError,
-                          isSecondaryMetaDataIPEdited,
-                          setSecondaryMetadataIp
-                        )
-                      }
-                    }
+                    onChange={(e) => {
+                      handleAutoCopyMasterChange(
+                        e,
+                        setPrimaryMetadataIp,
+                        setPrimaryMetadataIpError,
+                        isSecondaryMetaDataIPEdited,
+                        setSecondaryMetadataIp
+                      );
+                    }}
                     label={"Metadata IP"}
                     required
                   />
@@ -1438,7 +1452,7 @@ const SettingsView = (props: Props) => {
                         setSecondaryIp,
                         setIsSecondaryIPEdited,
                         setSecondaryIpError
-                      )
+                      );
                     }}
                     label={"Secondary CCS Server IP"}
                   />
@@ -1468,7 +1482,7 @@ const SettingsView = (props: Props) => {
                         setSecondaryMetadataIp,
                         setIsSecondaryMetaDataIPEdited,
                         setSecondaryMetadataIpError
-                      )
+                      );
                     }}
                     label={"Metadata IP"}
                   />
@@ -1525,7 +1539,6 @@ const SettingsView = (props: Props) => {
                       isMang1Edited,
                       setMang1
                     )
-
                   }
                   label={"Mangement IP-1"}
                   required
@@ -1561,8 +1574,9 @@ const SettingsView = (props: Props) => {
                 sx={{ width: "100%", gap: "6px", flex: 1 }}
                 error={!!meta1Error1}
               >
-                <InputLabel id="metadata-ip-1-label">Metadata IP-1 *</InputLabel>
-
+                <InputLabel id="metadata-ip-1-label">
+                  Metadata IP-1 *
+                </InputLabel>
 
                 <Select
                   labelId="metadata-ip-1-label"
@@ -1571,7 +1585,9 @@ const SettingsView = (props: Props) => {
                   label="Metadata IP-1"
                   onChange={(e) => {
                     handleAutoCopyMasterChange(
-                      { target: { value: e.target.value } } as React.ChangeEvent<HTMLInputElement>,
+                      {
+                        target: { value: e.target.value },
+                      } as React.ChangeEvent<HTMLInputElement>,
                       setMeta1,
                       setMeta1Error,
                       isMeta2Edited,
@@ -1586,17 +1602,16 @@ const SettingsView = (props: Props) => {
                     PaperProps: {
                       onMouseDown: (e: React.MouseEvent<HTMLDivElement>) => {
                         e.stopPropagation(); // Prevent dropdown from closing when clicking inside
-                      }
-                    }
+                      },
+                    },
                   }}
-
                 >
                   {globalInterfaces
                     .filter(
                       (iface) =>
-                        iface.linkSpeed !== '100G' &&
-                        iface.portMode === 'L3' &&
-                        iface.datapathTag === 'none' &&
+                        iface.linkSpeed !== "100G" &&
+                        iface.portMode === "L3" &&
+                        iface.datapathTag === "none" &&
                         (iface.ipv4Address || iface.ipv6Address) &&
                         getDisplayIP(iface) !== meta2
                     )
@@ -1609,17 +1624,27 @@ const SettingsView = (props: Props) => {
                           key={iface.name}
                           value={displayIP || ""}
                           sx={{
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                            alignItems: 'center',
-                            pr: 1
+                            display: "flex",
+                            justifyContent: "space-between",
+                            alignItems: "center",
+                            pr: 1,
                           }}
                         >
-                          <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', flex: 1 }}>
-                            <Box sx={{ fontWeight: 500 }}>
-                              {iface.name}
-                            </Box>
-                            <Box sx={{ fontSize: '0.875rem', color: 'text.secondary' }}>
+                          <Box
+                            sx={{
+                              display: "flex",
+                              flexDirection: "column",
+                              alignItems: "flex-start",
+                              flex: 1,
+                            }}
+                          >
+                            <Box sx={{ fontWeight: 500 }}>{iface.name}</Box>
+                            <Box
+                              sx={{
+                                fontSize: "0.875rem",
+                                color: "text.secondary",
+                              }}
+                            >
                               {displayIP} ({ipType})
                             </Box>
                           </Box>
@@ -1635,7 +1660,9 @@ const SettingsView = (props: Props) => {
                                 e.stopPropagation();
                                 // Clear the selection but don't close dropdown
                                 handleAutoCopyMasterChange(
-                                  { target: { value: '' } } as React.ChangeEvent<HTMLInputElement>,
+                                  {
+                                    target: { value: "" },
+                                  } as React.ChangeEvent<HTMLInputElement>,
                                   setMeta1,
                                   setMeta1Error,
                                   isMeta2Edited,
@@ -1644,9 +1671,9 @@ const SettingsView = (props: Props) => {
                               }}
                               sx={{
                                 ml: 1,
-                                '&:hover': {
-                                  backgroundColor: 'action.hover'
-                                }
+                                "&:hover": {
+                                  backgroundColor: "action.hover",
+                                },
                               }}
                             >
                               <CloseIcon fontSize="small" />
@@ -1675,7 +1702,9 @@ const SettingsView = (props: Props) => {
                   }}
                   onChange={(e) => {
                     handleAutoCopySlaveChange(
-                      { target: { value: e.target.value } } as React.ChangeEvent<HTMLInputElement>,
+                      {
+                        target: { value: e.target.value },
+                      } as React.ChangeEvent<HTMLInputElement>,
                       setMeta2,
                       setIsMeta2Edited,
                       setMeta2Error
@@ -1683,16 +1712,16 @@ const SettingsView = (props: Props) => {
                   }}
                 >
                   {globalInterfaces
-                    .filter(
-                      (iface) => {
-                        const displayIP = getDisplayIP(iface);
-                        return iface.linkSpeed !== '100G' &&
-                          iface.portMode === 'L3' &&
-                          iface.datapathTag === 'none' &&
-                          (iface.ipv4Address || iface.ipv6Address) && // Check for either IPv4 or IPv6
-                          displayIP !== meta1; // Don't show the IP selected in metadata-ip-1
-                      }
-                    )
+                    .filter((iface) => {
+                      const displayIP = getDisplayIP(iface);
+                      return (
+                        iface.linkSpeed !== "100G" &&
+                        iface.portMode === "L3" &&
+                        iface.datapathTag === "none" &&
+                        (iface.ipv4Address || iface.ipv6Address) && // Check for either IPv4 or IPv6
+                        displayIP !== meta1
+                      ); // Don't show the IP selected in metadata-ip-1
+                    })
                     .map((iface) => {
                       const displayIP = getDisplayIP(iface);
                       const ipType = getIPType(iface);
@@ -1702,17 +1731,27 @@ const SettingsView = (props: Props) => {
                           key={iface.name}
                           value={displayIP || ""}
                           sx={{
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                            alignItems: 'center',
-                            pr: 1
+                            display: "flex",
+                            justifyContent: "space-between",
+                            alignItems: "center",
+                            pr: 1,
                           }}
                         >
-                          <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', flex: 1 }}>
-                            <Box sx={{ fontWeight: 500 }}>
-                              {iface.name}
-                            </Box>
-                            <Box sx={{ fontSize: '0.875rem', color: 'text.secondary' }}>
+                          <Box
+                            sx={{
+                              display: "flex",
+                              flexDirection: "column",
+                              alignItems: "flex-start",
+                              flex: 1,
+                            }}
+                          >
+                            <Box sx={{ fontWeight: 500 }}>{iface.name}</Box>
+                            <Box
+                              sx={{
+                                fontSize: "0.875rem",
+                                color: "text.secondary",
+                              }}
+                            >
                               {displayIP} ({ipType})
                             </Box>
                           </Box>
@@ -1728,7 +1767,9 @@ const SettingsView = (props: Props) => {
                                 e.stopPropagation();
                                 // Clear the selection but don't close dropdown
                                 handleAutoCopySlaveChange(
-                                  { target: { value: '' } } as React.ChangeEvent<HTMLInputElement>,
+                                  {
+                                    target: { value: "" },
+                                  } as React.ChangeEvent<HTMLInputElement>,
                                   setMeta2,
                                   setIsMeta2Edited,
                                   setMeta2Error
@@ -1736,9 +1777,9 @@ const SettingsView = (props: Props) => {
                               }}
                               sx={{
                                 ml: 1,
-                                '&:hover': {
-                                  backgroundColor: 'action.hover'
-                                }
+                                "&:hover": {
+                                  backgroundColor: "action.hover",
+                                },
                               }}
                             >
                               <CloseIcon fontSize="small" />
@@ -1810,7 +1851,7 @@ const SettingsView = (props: Props) => {
             </Box>
           </Box>
         </Box>
-      </CommonModal >
+      </CommonModal>
     </Main>
   );
 };

@@ -57,6 +57,7 @@ function CommonDataGridTable<T>({
   return (
     <Box
       sx={{
+        flex: 1,
         width: "100%",
         height: "100%",
         borderRadius: "0px 0px 8px 8px",
@@ -73,6 +74,7 @@ function CommonDataGridTable<T>({
       >
         <Box
           sx={{
+            flex: isOnlyShuntingPolicy ? "auto" : 1,
             width: "100%",
             height: isOnlyShuntingPolicy ? "fit-content" : "100%",
             borderRadius: "0px 0px 8px 8px",

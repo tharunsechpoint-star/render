@@ -181,7 +181,7 @@ const ConfigItem = ({
                     </Typography>
                     <Box
                       sx={{
-                        mt:'4px',
+                        mt: "4px",
                         pl: 2,
                         display: expandedSubItems?.[elem.title]
                           ? "block"
@@ -235,14 +235,12 @@ const ConfigItem = ({
                           0.16
                         ),
                       },
-                      color:
-                        elem.path === pathName
-                          ? "primary.main"
-                          : "text.primary",
-                      backgroundColor:
-                        elem.path === pathName
-                          ? alpha(theme.palette.primary.light, 0.16)
-                          : "transparent",
+                      color: pathName.includes(elem.path || "")
+                        ? "primary.main"
+                        : "text.primary",
+                      backgroundColor: pathName.includes(elem.path || "")
+                        ? alpha(theme.palette.primary.light, 0.16)
+                        : "transparent",
                       padding: "8px 16px",
                       fontWeight: "500",
                       fontSize: "15px",

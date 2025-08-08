@@ -81,7 +81,7 @@ import FileProgressBtn from "../../components/button/FileProgressBtn";
 import { useToast } from "../../components/snackBar/SnackBarComponent";
 import { Main } from "../../components/buttons/drawer/InnerDrawer";
 import SomethingWentWrong from "../../components/SomethingWentWrong";
-import { useCcsConfig, useLocalServerFile } from "../../hooks/useCcsConfig";
+import { useLocalServerFile } from "../../hooks/useCcsConfig";
 import CommonModal from "../../components/modal/CommonModal";
 import CustomFormControlLabel from "../../components/CustomFormControlLabel";
 import DotComponent from "../../components/DotComponent";
@@ -90,6 +90,7 @@ import { CheckCircleOutline } from "@mui/icons-material";
 import { act } from "@testing-library/react";
 import LocalServerFilesModal from "../../components/modal/LocalServerFilesModal";
 import ByPassComponent from "./ByPassComponent";
+import { useZustandStore } from "../../context/zustandStore";
 
 const CustomNoRowsOverlay = (
   category: string | undefined,
@@ -231,19 +232,12 @@ const UrlFileUpload = () => {
     string | null
   >(null);
   const [redirectUriInput, setRedirectUriInput] = useState<string>("");
+  const {isCCsConnected} = useZustandStore();
 
   const handleConfirmRedirectUri = (id: string) => {
     // Update the row in state or call an API to save it
     setEditingRedirectUriId(null);
   };
-
-  const {
-   data: ccsConfig,
-    isLoading: ccsLoading,
-    isError: ccsError,
-    error,
-     refetch: refetchCcs,
-  } = useCcsConfig();
 
   const getsearchText = () => {
     if (activeTab.value === 0) {
@@ -432,10 +426,10 @@ const UrlFileUpload = () => {
   }, [categoryFiles, activeTab]);
 
   useEffect(() => {
-    if (apiFailed && !filesError && !categoriesError && !ccsError) {
+    if (apiFailed && !filesError && !categoriesError) {
       setApiFailed(false);
     }
-  }, [apiFailed, filesError, categoriesError, ccsError]);
+  }, [apiFailed, filesError, categoriesError]);
 
   const {
     data: fileHistory = [],
@@ -948,7 +942,7 @@ const UrlFileUpload = () => {
               >
                 {/* <Centered> */}
                 {editingRedirectUriId &&
-                  editingRedirectUriId === params.row.id ? (
+                editingRedirectUriId === params.row.id ? (
                   isUpdating ? (
                     <CircularProgress size={22} />
                   ) : (
@@ -979,43 +973,48 @@ const UrlFileUpload = () => {
                   )
                 ) : null}
                 {/* </Centered> */}
-       {!isInProgress&&   <FileProgressBtn
-                  uploadFunction={multiUploadNonClassifiedFiles}
-                  type={activeTab.name}  
-                  onSuccess={handleOnUploadSuccess}
-                  acceptedFileTypes=".txt,*"
-                  buttonText="Overwrite"
-                  buttonIcon="upload"
-                  iconVariant={true}
-                  buttonProps={{
-                    variant: "outlined",
-                    sx: {
-                      padding: "0px",
-                      minWidth: "26px",
-                      minHeight: "26px",
-                      borderRadius: '4px',
-                      "& .icon": { width: "20px", height: "20px" },
-                    },
-                  }}
-                  fileName={params.row.name}
-                  disabled={!!ccsConfig?.ccsStatus}
-                />
-}
-           
-             {   <IconButton
-                  sx={{
-                    padding: "6px",
-                    margin: "0",
-                    color: params.row.isAttached ? "#2196F3" : "text.secondary",
-                  }}
-                  // disabled={params.row.isAttached}
-                  onClick={() => handleViewProfiles(params.row)}
-                >
-                  <SvgComponent
-                    icon={"attachFiles"}
-                    style={{ fill: "currentcolor" }}
+                {!isInProgress && (
+                  <FileProgressBtn
+                    uploadFunction={multiUploadNonClassifiedFiles}
+                    type={activeTab.name}
+                    onSuccess={handleOnUploadSuccess}
+                    acceptedFileTypes=".txt,*"
+                    buttonText="Overwrite"
+                    buttonIcon="upload"
+                    iconVariant={true}
+                    buttonProps={{
+                      variant: "outlined",
+                      sx: {
+                        padding: "0px",
+                        minWidth: "26px",
+                        minHeight: "26px",
+                        borderRadius: "4px",
+                        "& .icon": { width: "20px", height: "20px" },
+                      },
+                    }}
+                    fileName={params.row.name}
+                    disabled={isCCsConnected}
                   />
-                </IconButton>}
+                )}
+
+                {
+                  <IconButton
+                    sx={{
+                      padding: "6px",
+                      margin: "0",
+                      color: params.row.isAttached
+                        ? "#2196F3"
+                        : "text.secondary",
+                    }}
+                    // disabled={params.row.isAttached}
+                    onClick={() => handleViewProfiles(params.row)}
+                  >
+                    <SvgComponent
+                      icon={"attachFiles"}
+                      style={{ fill: "currentcolor" }}
+                    />
+                  </IconButton>
+                }
               </Box>
             </Centered>
           );
@@ -1434,14 +1433,13 @@ const UrlFileUpload = () => {
     setApiFailed(true);
     await refetch();
     await refetchFiles();
-    await refetchCcs();
-  }, [filesError, categoriesError, ccsError]);
+  }, [filesError, categoriesError]);
 
   useEffect(() => {
-    if (apiFailed && !filesError && !categoriesError && !ccsError) {
+    if (apiFailed && !filesError && !categoriesError) {
       setApiFailed(false);
     }
-  }, [apiFailed, filesError, categoriesError, ccsError]);
+  }, [apiFailed, filesError, categoriesError]);
 
   const {
     data: localServerFiles,
@@ -1498,7 +1496,7 @@ const UrlFileUpload = () => {
     setRedirectUriInput("");
   }, [activeTab]);
 
-  return apiFailed || filesError || categoriesError || ccsError ? (
+  return apiFailed || filesError || categoriesError ? (
     <SomethingWentWrong
       onRetry={handleReftech}
       isLoading={loadingFiles || loadingCategories}
@@ -1684,12 +1682,11 @@ const UrlFileUpload = () => {
                           >
                             {item.category === "hashed"
                               ? "Hashed"
-
                               : item.category === "url"
-                                ? "URL"
-                                : item.category === "ipv4"
-                                  ? "IPv4"
-                                  : "IPv6"}
+                              ? "URL"
+                              : item.category === "ipv4"
+                              ? "IPv4"
+                              : "IPv6"}
                           </Typography>
                         </Box>
                         {item.numberOfFile > 0 && (
@@ -1729,7 +1726,7 @@ const UrlFileUpload = () => {
                           display: "flex",
                           alignItems: "center",
                           justifyContent: "space-between",
-                          gap: '4px',
+                          gap: "4px",
                         }}
                       >
                         <Typography
@@ -1739,7 +1736,7 @@ const UrlFileUpload = () => {
                             fontWeight: 500,
                             maxWidth: "172px",
                             overflow: "hidden",
-                            textWrap: 'nowrap',
+                            textWrap: "nowrap",
                           }}
                         >
                           Last Uploaded File
@@ -1756,7 +1753,7 @@ const UrlFileUpload = () => {
                               overflow: "hidden",
                               textOverflow: "ellipsis",
                               whiteSpace: "pre",
-                              maxWidth: '130px',
+                              maxWidth: "130px",
                             }}
                           >
                             {item.fileName}
@@ -1859,10 +1856,10 @@ const UrlFileUpload = () => {
                 {activeTab.name === "hashed"
                   ? "Hashed"
                   : activeTab.name === "url"
-                    ? "URL"
-                    : activeTab.name === "ipv4"
-                      ? "IPv4"
-                      : "IPv6"}
+                  ? "URL"
+                  : activeTab.name === "ipv4"
+                  ? "IPv4"
+                  : "IPv6"}
               </Typography>
             </Box>
           </Box>
@@ -1893,7 +1890,7 @@ const UrlFileUpload = () => {
                 color={"error"}
                 handleOnclick={handleOpenConfirmFile}
                 disabled={
-                   ccsConfig?.ccsStatus ||
+                  isCCsConnected ||
                   selectedFiles[activeTab.name].length === 0 ||
                   selectedFilesApplied[activeTab.name].length > 0
                 }
@@ -1946,7 +1943,7 @@ const UrlFileUpload = () => {
                   onSuccess={handleOnUploadSuccess}
                   acceptedFileTypes=".txt,*"
                   buttonIcon="upload"
-                   disabled={!!ccsConfig?.ccsStatus}
+                  disabled={isCCsConnected}
                   handleLocalServer={handleLocalServer}
                   btnTitleElement={
                     <Box
@@ -1986,7 +1983,7 @@ const UrlFileUpload = () => {
                 noRowsOverlay: () =>
                   CustomNoRowsOverlay(
                     activeTab.name,
-              !!ccsConfig?.ccsStatus,
+                    isCCsConnected,
                     handleLocalServer,
                     handleOnUploadSuccess
                   ),
@@ -2002,7 +1999,6 @@ const UrlFileUpload = () => {
               }}
             />
           </Box>
-        
         </Stack>
       </Main>
       <AppDrawer

@@ -37,7 +37,11 @@ const ContainerList = (props: Props) => {
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(10);
 
-  const { data: containerList, isLoading } = useQuery({
+  const {
+    data: containerList,
+    isLoading,
+    refetch,
+  } = useQuery({
     queryKey: ["containerList"],
     queryFn: () => getContainerrList(),
     placeholderData: keepPreviousData,
@@ -261,7 +265,7 @@ const ContainerList = (props: Props) => {
           Containers List
         </Typography>
         <Tooltip title="Refresh" enterDelay={1000}>
-          <IconButton>
+          <IconButton onClick={() => refetch()}>
             <SvgComponent
               icon="cached"
               style={{ fill: theme.palette.text.secondary }}

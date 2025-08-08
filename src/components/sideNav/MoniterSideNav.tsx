@@ -22,7 +22,7 @@ const MoniterSideNav = ({ open, setOpen }: MoniterSideNavProps) => {
   const path = useLocation().pathname;
 
   useEffect(() => {
-    if (path === "/monitor/containerss") {
+    if (path.includes("/monitor/containers")) {
       setExpanded("panel1");
     }
   }, [path]);

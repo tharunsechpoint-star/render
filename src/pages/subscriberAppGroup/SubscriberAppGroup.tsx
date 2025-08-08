@@ -33,7 +33,6 @@ import { getFormattedDate } from "../../common/helper/helper";
 import { useToast } from "../../components/snackBar/SnackBarComponent";
 import SearchInputs from "../../components/SearchInputs";
 import SomethingWentWrong from "../../components/SomethingWentWrong";
-import { useCcsConfig } from "../../hooks/useCcsConfig";
 import type { Response } from "../subscriberRateLimit/subscriberRateLimitInterface";
 
 import SubscriberTable from "../../components/SubscriberTable";
@@ -51,6 +50,7 @@ import type {
   SubscriberListResponse,
 } from "./subscriberAppGroupInterface";
 import type { AxiosError } from "axios";
+import { useZustandStore } from "../../context/zustandStore";
 
 const SubscriberAppGroup: React.FC = () => {
   const queryClient = useQueryClient();
@@ -77,6 +77,7 @@ const SubscriberAppGroup: React.FC = () => {
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(10);
   const [searchQuery, setSearchQuery] = useState("");
+  const { isCCsConnected } = useZustandStore();
 
   // Fetch subscribers for the selected plan
   const {
@@ -182,13 +183,6 @@ const SubscriberAppGroup: React.FC = () => {
   };
 
   const {
-    data: gmsConfig,
-    isLoading: gmsLoading,
-    isError: gmsError,
-    refetch: refetchGms,
-  } = useCcsConfig();
-
-  const {
     data,
     isLoading,
     isError: isAppGroupsError,
@@ -290,15 +284,14 @@ const SubscriberAppGroup: React.FC = () => {
   }, [subscribersData, activeIndex.index]);
 
   useEffect(() => {
-    if (apiFailed && !isAppGroupsError && !gmsError) {
+    if (apiFailed && !isAppGroupsError) {
       setApiFailed(false);
     }
-  }, [apiFailed, isAppGroupsError, gmsError]);
+  }, [apiFailed, isAppGroupsError]);
   const handleRetry = useCallback(async () => {
     setApiFailed(true); // ✅ Reset state before retrying
-    await refetch();
-    await refetchGms();
-  }, [isAppGroupsError, gmsError]);
+    await refetch()
+  }, [isAppGroupsError]);
   // const profiles:profileObj[] = [];
 
   const belowLarge = useMediaQuery(theme.breakpoints.down("lg"));
@@ -323,7 +316,7 @@ const SubscriberAppGroup: React.FC = () => {
     });
   };
 
-  return apiFailed || isAppGroupsError || gmsError ? (
+  return apiFailed || isAppGroupsError? (
     <SomethingWentWrong onRetry={handleRetry} isLoading={isLoading} />
   ) : !isLoading && (!memoizedAppGroups || memoizedAppGroups.length === 0) ? (
     <Fragment>
@@ -333,7 +326,7 @@ const SubscriberAppGroup: React.FC = () => {
         subTitle={"Start creating AppGroups by attaching files."}
         // btnText="create"
         // onClickHandle={openCreate}
-        disabled={!!gmsConfig?.ccsStatus}
+        disabled={isCCsConnected}
       />
     </Fragment>
   ) : (
@@ -691,7 +684,7 @@ const SubscriberAppGroup: React.FC = () => {
                     handleOpenEditModal(activeIndex.index);
                   }}
                   buttonProps={{ size: "large" }}
-                  disabled={!!gmsConfig?.ccsStatus}
+                  disabled={isCCsConnected}
                 />
               )}
             </Paper>
