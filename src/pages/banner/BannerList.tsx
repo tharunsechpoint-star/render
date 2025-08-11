@@ -11,7 +11,6 @@ import React, { Fragment, useCallback, useEffect, useState } from "react";
 import { getBannerList } from "./bannerService";
 import SomethingWentWrong from "../../components/SomethingWentWrong";
 import EmptyPage from "../../components/EmptyPage";
-import { useCcsConfig } from "../../hooks/useCcsConfig";
 import type { BannerInputType, bannerListType } from "./bannerInterface";
 import AppDrawer from "../../components/AppDrawer";
 import BannerCard from "./BannerCard";
@@ -19,6 +18,7 @@ import { Main } from "../../components/buttons/drawer/InnerDrawer";
 import HeaderBtn from "../../components/header/HeaderBtn";
 import SearchInputs from "../../components/SearchInputs";
 import { debounce } from "lodash";
+import { useZustandStore } from "../../context/zustandStore";
 
 const BannerList = () => {
   const theme = useTheme();
@@ -27,14 +27,9 @@ const BannerList = () => {
   const [searchText, setSearchtext] = useState<string>("");
   const [banners, setBanners] = useState<bannerListType[]>([]);
   const [bannersErrors, setBannersErrors] = useState<BannerInputType[]>([]);
-  const {
-    data: ccsConfig,
-    isLoading: ccsLoading,
-    isError: ccsError,
-    error,
-    refetch: refetchCcs,
-    isSuccess:isCcsSuccess,
-  } = useCcsConfig();
+  const [apiFailed,setApiFailed] = useState(false);
+  const {isCCsConnected} = useZustandStore();
+
 
   const { data: bannerList, isFetching, isError, refetch,isSuccess:isBannerSuccess } = useQuery({
     queryKey: ["getBannerList"],
@@ -73,9 +68,9 @@ const BannerList = () => {
   }, [bannerList]);
 
   const handleRetry = useCallback(async () => {
+    setApiFailed(true);
     await refetch();
-    await refetchCcs();
-  }, [isError,ccsError]);
+  }, []);
 
   const debouncedHandleSearch = useCallback(
     debounce((value: string) => {
@@ -92,12 +87,17 @@ const BannerList = () => {
   const handleSuccess = (success: boolean) => {
     if (success) {
       refetch();
-      refetchCcs();
     }
   };
 
-  return !isCcsSuccess || !isBannerSuccess  ? (
-    <SomethingWentWrong onRetry={handleRetry} isLoading={isFetching || ccsLoading} />
+  useEffect(() => {
+    if (apiFailed && isBannerSuccess && !isError) {
+      setApiFailed(false);
+    }
+  }, [isError, isBannerSuccess]);
+
+  return apiFailed || isError || !isBannerSuccess  ? (
+    <SomethingWentWrong onRetry={handleRetry} isLoading={isFetching} />
   ) : (
     <Main
       open={true}
@@ -218,7 +218,7 @@ const BannerList = () => {
                 setBanners={setBanners}
                 setBannersErrors={setBannersErrors}
                 bannerErrors={bannersErrors[index]}
-                isCcsConnected={!!ccsConfig?.ccsStatus}
+                isCcsConnected={isCCsConnected}
                 handleSuccess={handleSuccess}
                 isLoading={isFetching}
               />

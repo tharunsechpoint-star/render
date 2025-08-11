@@ -10,8 +10,12 @@ export interface ccsConfig {
   hostname: string | null;
   location: string | null;
   deviceSerialNumber: number | null;
-  ccsStatus: CcsStatusEnum | null;
-  serverStatus: boolean ;
+  ccsStatus:
+    | "NOT_REGISTERED"
+    | "REGISTRATION_PENDING"
+    | "REGISTRATION_ACCEPTED"
+    | "DEREGISTRATION_PENDING";
+  serverStatus: boolean;
   mgmtIpFirst: string;
   mgmtIpSecond: string | null;
   metadataIpFirst: string | null;
@@ -27,8 +31,8 @@ export interface ccsConfig {
 }
 
 export interface configPayload {
-  mgmtIpFirst:string;
- primaryCcsMgmtIp: string;
+  mgmtIpFirst: string;
+  primaryCcsMgmtIp: string;
   primaryCcsMetadataIp: string;
   secondaryCcsMgmtIp: string;
   secondaryCcsMetadataIp: string;

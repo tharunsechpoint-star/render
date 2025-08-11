@@ -39,7 +39,7 @@ import { getFormattedDate } from "../../common/helper/helper";
 import { useToast } from "../../components/snackBar/SnackBarComponent";
 import SearchInputs from "../../components/SearchInputs";
 import SomethingWentWrong from "../../components/SomethingWentWrong";
-import { useCcsConfig } from "../../hooks/useCcsConfig";
+import { useZustandStore } from "../../context/zustandStore";
 
 import SubscriberTable from "../../components/SubscriberTable";
 import SubscriberSelectionModal from "../../components/SubscriberSelectionModal";
@@ -79,6 +79,7 @@ const SubscriberProfile: React.FC = () => {
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(10);
   const [searchQuery, setSearchQuery] = useState("");
+  const { isCCsConnected } = useZustandStore();
 
   // Fetch subscribers for the selected plan
   const {
@@ -178,13 +179,6 @@ const SubscriberProfile: React.FC = () => {
   const toggelDrawer = () => {
     setInnerDrawerOpen((prev) => !prev);
   };
-
-  const {
-    data: gmsConfig,
-    isLoading: gmsLoading,
-    isError: gmsError,
-    refetch: refetchGms,
-  } = useCcsConfig();
 
   const {
     data,
@@ -295,16 +289,15 @@ const SubscriberProfile: React.FC = () => {
   }, [subscribersData, activeIndex.index]);
 
   useEffect(() => {
-    if (apiFailed && !isProfilesError && !gmsError) {
+    if (apiFailed && !isProfilesError) {
       setApiFailed(false);
     }
-  }, [apiFailed, isProfilesError, gmsError]);
+  }, [apiFailed, isProfilesError]);
 
   const handleRetry = useCallback(async () => {
     setApiFailed(true); // ✅ Reset state before retrying
     await refetch();
-    await refetchGms();
-  }, [refetch, refetchGms]);
+  }, [refetch]);
 
   const belowLarge = useMediaQuery(theme.breakpoints.down("lg"));
   useEffect(() => {
@@ -346,11 +339,11 @@ const SubscriberProfile: React.FC = () => {
         subTitle={"Start creating Profiles by attaching files."}
         // btnText="create"
         // onClickHandle={openCreate}
-        onClickHandle={()=>{
+        onClickHandle={() => {
           showToast("Create Profiles to Attach Subscribers", "info", 3000);
-          navigate('/profiles/create')
+          navigate("/profiles/create");
         }}
-        disabled={!!gmsConfig?.ccsStatus}
+        disabled={isCCsConnected}
       />
     </Fragment>
   ) : (
@@ -706,7 +699,7 @@ const SubscriberProfile: React.FC = () => {
                     handleOpenEditModal(activeIndex.index);
                   }}
                   buttonProps={{ size: "large" }}
-                  disabled={!!gmsConfig?.ccsStatus}
+                  disabled={isCCsConnected}
                 />
               )}
             </Paper>

@@ -15,6 +15,8 @@ import type {
 } from "../pages/interfaces/physical/interfaceInterfaces";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { getInterfaces } from "../pages/interfaces/physical/physicalInterfaceService";
+import { useCcsConfig } from "../hooks/useCcsConfig";
+import { useZustandStore } from "./zustandStore";
 
 type Props = {
   children: React.ReactNode;
@@ -55,6 +57,23 @@ const ThemeContextProvider = ({ children }: Props) => {
   };
   const [user, setUser] = useState<AuthLoginCcs | null>(null);
   const [token, setToken] = useState<string | null>("");
+  const { setIsCCsConnected} = useZustandStore();
+
+    const {
+      data: ccsConfig,
+      isLoading: ccsLoading,
+      isError: ccsError,
+      error,
+      refetch: refetchCcs,
+    } = useCcsConfig();
+
+    useEffect(() => {
+      if (ccsConfig?.ccsStatus === "REGISTRATION_ACCEPTED" || ccsConfig?.ccsStatus === "DEREGISTRATION_PENDING") {
+        setIsCCsConnected(true);
+      } else {
+        setIsCCsConnected(false);
+      }
+    }, [ccsConfig]);
 
   useEffect(() => {
     const sessionToken = sessionStorage.getItem("token");

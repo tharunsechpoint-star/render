@@ -48,8 +48,8 @@ import SearchInputs from "../../components/SearchInputs";
 import ConfirmModal from "../../components/ConfirmModal";
 import { debouncedState } from "../../common/helper/helper";
 import { useInView } from "react-intersection-observer";
-import { useCcsConfig } from "../../hooks/useCcsConfig";
 import SomethingWentWrong from "../../components/SomethingWentWrong";
+import { useZustandStore } from "../../context/zustandStore";
 
 // Types
 interface PolicyRow {
@@ -503,14 +503,7 @@ const AppGroupPolicies: React.FC = () => {
     id: number;
   }>({ open: false, allowedDeny: null, deleteItemName: "", id: 0 });
   const [apiFailed,setApiFailed] = useState(false);
-
-  const {
-    data: ccsConfig,
-    isLoading: ccsLoading,
-    isError: ccsError,
-    error,
-    refetch: refetchCcs,
-  } = useCcsConfig();
+  const {isCCsConnected} = useZustandStore();
 
   const chunkSize = 20;
 
@@ -565,7 +558,7 @@ const AppGroupPolicies: React.FC = () => {
             color="error"
             handleOnclick={() => onRemove(params.row.id, params.row.name)}
             title="Remove"
-            disabled={isDeleting || !!ccsConfig?.ccsStatus}
+            disabled={isDeleting || isCCsConnected}
             apiLoading={isDeleting}
             buttonProps={{
               size: "small",
@@ -811,8 +804,7 @@ const AppGroupPolicies: React.FC = () => {
     setApiFailed(true); // ✅ Reset state before retrying
     await refetchAllAppGroups();
     await refetchAllowList();
-    await refetchDenyList();
-    await refetchCcs();
+    await refetchDenyList()
   }, []);
 
   useEffect(() => {
@@ -821,10 +813,10 @@ const AppGroupPolicies: React.FC = () => {
     }
   }, [allowListError, denyListError, allowListSuccess, denyListSuccess]);
 
-  return apiFailed || allowListError || denyListError || ccsError ? (
+  return apiFailed || allowListError || denyListError ? (
     <SomethingWentWrong
       onRetry={handleRetryAppSummary}
-      isLoading={allowListLoading || denyListLoading || ccsLoading}
+      isLoading={allowListLoading || denyListLoading}
     />
   ) : (
     <Main
@@ -896,7 +888,7 @@ const AppGroupPolicies: React.FC = () => {
             fetchingNextPage={allowListIsFetchingNextPage}
             hasNextPage={allowListHasNextPage}
             fetchNextPage={fetchNextAllowPage}
-            isCcsConnected={!!ccsConfig?.ccsStatus}
+            isCcsConnected={isCCsConnected}
           />
         </Stack>
 
@@ -911,7 +903,7 @@ const AppGroupPolicies: React.FC = () => {
             fetchingNextPage={denyListIsFetchingNextPage}
             hasNextPage={denyListHasNextPage}
             fetchNextPage={fetchNextDenyPage}
-            isCcsConnected={!!ccsConfig?.ccsStatus}
+            isCcsConnected={isCCsConnected}
           />
         </Stack>
       </Box>

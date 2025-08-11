@@ -90,7 +90,8 @@ export type SubMenu =
   | "Alerts"
   | "Logs"
   | "Networks"
-  | "settings";
+  | "settings"
+  | "Monitor";
 
 export interface HeaderBtnProp {
   title: string;
@@ -514,7 +515,15 @@ export type IconName =
   | "schedule"
   | "pcapGenerator"
   | "playArrow"
-  | "stop";
+  | "stop"
+  | "monitor"
+  | "cached"
+  | "container"
+  | "signalCellular"
+  | "terminal"
+  | "penSize"
+  | "pause"
+  | "descriptionOutline";
 
 export interface DeviceGroupCardProps {
   deviceGroupName: string;

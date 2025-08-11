@@ -41,7 +41,7 @@ import ViewAppList from "../../components/appGroup/ViewAppList";
 import AccordionCheckBox from "../../components/appGroup/AccordionCheckBox";
 import ConfirmModal from "../../components/ConfirmModal";
 import { useToast } from "../../components/snackBar/SnackBarComponent";
-import { useCcsConfig } from "../../hooks/useCcsConfig";
+import { useZustandStore } from "../../context/zustandStore";
 
 type Props = {};
 
@@ -62,13 +62,6 @@ const NewAppGroupView = (props: Props) => {
     appId: number;
     isIoMappings: number;
   }>({ name: "", index: 0, appId: 0, isIoMappings: 0 });
-  const {
-    data: ccsConfig,
-    isLoading: ccsLoading,
-    isError: ccsError,
-    error,
-    refetch: refetchCcs,
-  } = useCcsConfig();
 
   const { data, isLoading, isFetching, isError, refetch } = useQuery({
     queryKey: ["getAllAppGroupName"],
@@ -77,16 +70,13 @@ const NewAppGroupView = (props: Props) => {
   });
   const appGroupList: AppGrpSummary[] | undefined = data?.data;
   const totalCountApps: number = data?.count || 0;
+  const {isCCsConnected} = useZustandStore();
 
   const handleRetryAppSummary = useCallback(async () => {
     setApiFailed(true); // ✅ Reset state before retrying
     await refetch();
     await refetchDetails();
-    await refetchCcs();
-    if (!isError) {
-      setApiFailed(false); // ✅ Reset state before retrying
-    }
-  }, [isError]);
+  }, []);
 
   useEffect(() => {
     if (appGroupList && appGroupList.length > 0) {
@@ -117,10 +107,10 @@ const NewAppGroupView = (props: Props) => {
   });
 
   useEffect(() => {
-    if (apiFailed && !ccsError && !isError && !detailsError) {
+    if (apiFailed && !isError && !detailsError) {
       setApiFailed(false);
     }
-  }, [apiFailed, ccsError, isError, detailsError]);
+  }, [apiFailed, isError, detailsError]);
 
   const appCatList = GrpDetails?.appCatList || [];
   const appList = GrpDetails?.appList || [];
@@ -294,7 +284,7 @@ const NewAppGroupView = (props: Props) => {
     }
   }, [belowLarge]);
 
-  return apiFailed || isError || detailsError || ccsError ? (
+  return apiFailed || isError || detailsError ? (
     <SomethingWentWrong isLoading={isLoading} onRetry={handleRetryAppSummary} />
   ) : isFetching ? (
     <Box
@@ -308,7 +298,7 @@ const NewAppGroupView = (props: Props) => {
       <CircularProgress />
     </Box>
   ) : appGroupList && appGroupList.length === 0 ? (
-    <AppGroupEmpty disableCreate={!!ccsConfig?.ccsStatus} />
+    <AppGroupEmpty disableCreate={isCCsConnected} />
   ) : (
     <Fragment>
       <Box
@@ -367,7 +357,7 @@ const NewAppGroupView = (props: Props) => {
                 handleOnclick={() => {
                   navigate("/app-group/create");
                 }}
-                disabled={!!ccsConfig?.ccsStatus}
+                disabled={isCCsConnected}
               />
               {/* <HeaderBtn title="Create App Group" icon={ControlPointIcon} /> */}
             </Box>
@@ -409,7 +399,7 @@ const NewAppGroupView = (props: Props) => {
                             Number(item.ioMappings) > 0 ||
                             Number(item.appGroupBlocks) > 0
                           }
-                          disabled={!!ccsConfig?.ccsStatus}
+                          disabled={isCCsConnected}
                           text="App Group"
                           // appgroup={true}
                           totalitem={154}
@@ -471,7 +461,7 @@ const NewAppGroupView = (props: Props) => {
                   handleOnclick={() => handleEditAppGroup()}
                   icon="edit"
                   disabled={
-                    !!ccsConfig?.ccsStatus || activeTab.isIoMappings > 0
+                    isCCsConnected || activeTab.isIoMappings > 0
                   }
                 />
                 {/* <SmallIconBtn icon={"more_vert"} title="view more" /> */}
