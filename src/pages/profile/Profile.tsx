@@ -59,9 +59,9 @@ import ConfirmModal from "../../components/ConfirmModal";
 import SearchInputs from "../../components/SearchInputs";
 import SomethingWentWrong from "../../components/SomethingWentWrong";
 import SubscriberDetails from "./SubscriberDetails";
-import { useCcsConfig } from "../../hooks/useCcsConfig";
 import DpiPolicyDetails from "./DpiPolicyDetails";
 import type { AxiosError } from "axios";
+import { useZustandStore } from "../../context/zustandStore";
 
 const Profile: React.FC = () => {
   const queryClient = useQueryClient();
@@ -87,6 +87,7 @@ const Profile: React.FC = () => {
   >("");
   const [searchProfile, setProfileSearch] = useState<string>("");
   const isLaptopScreen = useMediaQuery((theme) => theme.breakpoints.down("xl"));
+  const {isCCsConnected} = useZustandStore();
 
   useEffect(() => {
     if (
@@ -122,13 +123,6 @@ const Profile: React.FC = () => {
   const handleCloseModal = () => {
     setOpenConfirm(false);
   };
-
-  const {
-    data: ccsConfig,
-    isLoading: ccsLoading,
-    isError: ccsError,
-    refetch: refetchCcs,
-  } = useCcsConfig();
 
   const { data, isLoading, isError: isProfilesError, refetch } = useQuery<
     {
@@ -279,16 +273,15 @@ const Profile: React.FC = () => {
     setOpenSubscriber(false);
   };
   useEffect(() => {
-    if (apiFailed && !isProfilesError && !isError && !ccsError) {
+    if (apiFailed && !isProfilesError && !isError) {
       setApiFailed(false);
     }
-  }, [apiFailed, isProfilesError, isError, error, ccsError]);
+  }, [apiFailed, isProfilesError, isError]);
   const handleRetry = useCallback(async () => {
     setApiFailed(true); // ✅ Reset state before retrying
     await refetch();
     await refetchParticular();
-    await refetchCcs();
-  }, [isProfilesError, isError, ccsError]);
+  }, [isProfilesError, isError]);
   // const profiles:profileObj[] = [];
 
   const belowLarge = useMediaQuery(theme.breakpoints.down("lg"));
@@ -343,7 +336,7 @@ const Profile: React.FC = () => {
     updateProfile({ payload, isEdit: true });
   };
 
-  return apiFailed || isProfilesError || isError || ccsError ? (
+  return apiFailed || isProfilesError || isError ? (
     <SomethingWentWrong
       onRetry={handleRetry}
       isLoading={isLoading || pFileLoading}
@@ -358,7 +351,7 @@ const Profile: React.FC = () => {
         }
         btnText="create"
         onClickHandle={openCreate}
-        disabled={!!ccsConfig?.ccsStatus}
+        disabled={isCCsConnected}
       />
       <AppDrawer
         drawerOpen={openDrawer}
@@ -453,7 +446,7 @@ const Profile: React.FC = () => {
                 title="Create Profile"
                 icon="add"
                 handleOnclick={openCreate}
-                disabled={!!ccsConfig?.ccsStatus}
+                disabled={isCCsConnected}
               />
             </Box>
             <Divider />
@@ -573,7 +566,7 @@ const Profile: React.FC = () => {
                                 }}
                                 onClick={handleDeleteProfile}
                                 disabled={
-                                  !!ccsConfig?.ccsStatus ||
+                                  isCCsConnected ||
                                   profiles[activeIndex.index].subscribers
                                     ?.length > 0
                                     ? true
@@ -901,7 +894,7 @@ const Profile: React.FC = () => {
                   title="Edit"
                   handleOnclick={handleEditProfile}
                   buttonProps={{ size: "large" }}
-                  disabled={!!ccsConfig?.ccsStatus}
+                  disabled={isCCsConnected}
                 />
               )}
             </Paper>

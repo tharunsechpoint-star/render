@@ -47,9 +47,9 @@ import {
 } from "../../common/helper/helper";
 import CommonDataGridTable from "../../components/CommonDataGridTable";
 import CommonModal from "../../components/modal/CommonModal";
-import { useCcsConfig } from "../../hooks/useCcsConfig";
 import SearchInputs from "../../components/SearchInputs";
 import ConfirmModal from "../../components/ConfirmModal";
+import { useZustandStore } from "../../context/zustandStore";
 
 const VisuallyHiddenInput = styled("input")({
   clip: "rect(0 0 0 0)",
@@ -123,13 +123,7 @@ const DnsSafeSearchView = () => {
     Record<string, string>[]
   >([{ name: "", file: "", ipv4: "", ipv6: "" }]);
   const [apiFailed, setApiFailed] = useState(false);
-
-  const {
-    data: ccsConfig,
-    isLoading: ccsLoading,
-    isError: isCcsError,
-    refetch: refetchCcs,
-  } = useCcsConfig();
+  const {isCCsConnected} = useZustandStore();
 
   const checkNameExists = useCallback(
     async (name: string, index: number) => {
@@ -253,7 +247,6 @@ const DnsSafeSearchView = () => {
       showToast("DNS created successfully", "success", 3000, true);
       handleCloseDrawer();
       await refetch();
-      await refetchCcs();
     },
     onError: (err: any) => {
       showToast(
@@ -329,14 +322,13 @@ const DnsSafeSearchView = () => {
     }) || [];
   const totalCount = dnsDetailsList?.length || 0;
   useEffect(() => {
-    if (apiFailed && !isError && !isCcsError) {
+    if (apiFailed && !isError) {
       setApiFailed(false);
     }
-  }, [apiFailed, isError, isCcsError]);
+  }, [apiFailed, isError]);
   const handleRetry = useCallback(async () => {
     setApiFailed(true); // ✅ Reset state before retrying
     await refetch();
-    await refetchCcs();
     if (!isError) {
       setApiFailed(false); // ✅ Reset state before retrying
     }
@@ -665,7 +657,7 @@ const DnsSafeSearchView = () => {
       deleteDns(confirmDelete.name);
     }
   };
-  return error || apiFailed || isCcsError ? (
+  return error || apiFailed ? (
     <SomethingWentWrong onRetry={handleRetry} isLoading={isLoading} />
   ) : (
     <Main
@@ -761,7 +753,7 @@ const DnsSafeSearchView = () => {
                     title="ADD DNS Safe Saerch"
                     icon="add"
                     handleOnclick={() => setOpenDrawer(true)}
-                    disabled={!!ccsConfig?.ccsStatus}
+                    disabled={!isCCsConnected}
                   />
                 }
               />

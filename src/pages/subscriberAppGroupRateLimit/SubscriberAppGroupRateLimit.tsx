@@ -20,10 +20,10 @@ import { debouncedState, getFormattedDate } from "../../common/helper/helper";
 import { useToast } from "../../components/snackBar/SnackBarComponent";
 import DetailesPage from "./DetailesPage";
 import EditSubscriberAppGroupRateLimit from "./EditSubscriberAppGroupRateLimit";
-import { useCcsConfig } from "../../hooks/useCcsConfig";
 import SomethingWentWrong from "../../components/SomethingWentWrong";
 import type { deleteSubAppGrpRateLimitPayload } from "./subscriberAppGroupRateLimit.interface";
 import ConfirmModal from "../../components/ConfirmModal";
+import { useZustandStore } from "../../context/zustandStore";
 
 const SubscriberAppGroupRateLimit = () => {
   const { showToast } = useToast();
@@ -51,13 +51,7 @@ const SubscriberAppGroupRateLimit = () => {
   });
 
   const [apiFailed, setApiFailed] = useState(false);
-  const {
-    data: ccsConfig,
-    isLoading: ccsLoading,
-    isError: ccsError,
-    refetch: refetchCcs,
-    isSuccess: ccsSuccess,
-  } = useCcsConfig();
+  const { isCCsConnected } = useZustandStore();
 
   // Use custom selection hook for better performance
   const { selectedCount, setSelection, getSelectedArray, clearAll } =
@@ -255,19 +249,18 @@ const SubscriberAppGroupRateLimit = () => {
   const handleRetry = () => {
     setApiFailed(true);
     refetch();
-    refetchCcs();
   };
 
   useEffect(() => {
-    if (isSuccess && ccsSuccess) {
+    if (apiFailed && isSuccess && !isError) {
       setApiFailed(false);
     }
-  }, [isSuccess, ccsSuccess]);
+  }, [isSuccess, apiFailed, isError]);
 
-  return apiFailed || ccsError || isError ? (
+  return apiFailed || isError ? (
     <SomethingWentWrong
       onRetry={handleRetry}
-      isLoading={isLoading || ccsLoading}
+      isLoading={isLoading}
     />
   ) : (
     <Stack
@@ -297,7 +290,7 @@ const SubscriberAppGroupRateLimit = () => {
         >
           Subscriber App Group Rate Limit
         </Typography>
-        {!ccsConfig?.ccsStatus && (
+        {!isCCsConnected && (
           <HeaderBtn
             title="Create"
             icon={"add_circle"}
@@ -331,7 +324,7 @@ const SubscriberAppGroupRateLimit = () => {
                 debouncedState("", setDebouncedSearchSubscriber);
               }}
             />
-            {!ccsConfig?.ccsStatus && (
+            {!isCCsConnected && (
               <Box>
                 <HeaderBtn
                   title="Delete"
@@ -363,7 +356,7 @@ const SubscriberAppGroupRateLimit = () => {
             columns={columns}
             rows={allSubscriberAppGroupRateLimit}
             loading={isLoading || isPending}
-            checkboxSelection={!ccsConfig?.ccsStatus}
+            checkboxSelection={!isCCsConnected}
             getRowId={(row) => row.id}
             rowSelectionModel={getSelectedArray()}
             onRowSelectionModelChange={(newSelectionModel) => {
@@ -389,7 +382,7 @@ const SubscriberAppGroupRateLimit = () => {
                     onClickHandle={() => {
                       setOpenCreateModal(true);
                     }}
-                    disabled={!!ccsConfig?.ccsStatus}
+                    disabled={isCCsConnected}
                   />
                 );
               },

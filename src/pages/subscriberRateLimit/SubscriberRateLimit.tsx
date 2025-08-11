@@ -36,7 +36,7 @@ import { getFormattedDate } from "../../common/helper/helper";
 import { useToast } from "../../components/snackBar/SnackBarComponent";
 import SearchInputs from "../../components/SearchInputs";
 import SomethingWentWrong from "../../components/SomethingWentWrong";
-import { useCcsConfig } from "../../hooks/useCcsConfig";
+import { useZustandStore } from "../../context/zustandStore";
 import type {
   RateLimitPlan,
   RateLimitResponse,
@@ -77,6 +77,7 @@ const SubscriberRateLimit: React.FC = () => {
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(10);
   const [searchQuery, setSearchQuery] = useState("");
+  const { isCCsConnected } = useZustandStore();
 
   // Fetch subscribers for the selected plan
   const {
@@ -172,13 +173,6 @@ const SubscriberRateLimit: React.FC = () => {
   const toggelDrawer = () => {
     setInnerDrawerOpen((prev) => !prev);
   };
-
-  const {
-    data: gmsConfig,
-    isLoading: gmsLoading,
-    isError: gmsError,
-    refetch: refetchGms,
-  } = useCcsConfig();
 
   const {
     data,
@@ -278,15 +272,14 @@ const SubscriberRateLimit: React.FC = () => {
   }, [subscribersData, activeIndex.index]);
 
   useEffect(() => {
-    if (apiFailed && !isRateLimitError && !gmsError) {
+    if (apiFailed && !isRateLimitError) {
       setApiFailed(false);
     }
-  }, [apiFailed, isRateLimitError, gmsError]);
+  }, [apiFailed, isRateLimitError]);
   const handleRetry = useCallback(async () => {
     setApiFailed(true); // ✅ Reset state before retrying
-    await refetch();
-    await refetchGms();
-  }, [isRateLimitError, gmsError]);
+    await refetch()
+  }, [isRateLimitError]);
   // const profiles:profileObj[] = [];
 
   const belowLarge = useMediaQuery(theme.breakpoints.down("lg"));
@@ -311,7 +304,7 @@ const SubscriberRateLimit: React.FC = () => {
     });
   };
 
-  return apiFailed || isRateLimitError || gmsError ? (
+  return apiFailed || isRateLimitError ? (
     <SomethingWentWrong onRetry={handleRetry} isLoading={isLoading} />
   ) : memoizedRatePlans.length === 0 && !isLoading ? (
     <Fragment>
@@ -321,7 +314,7 @@ const SubscriberRateLimit: React.FC = () => {
         subTitle={"Start creating Rate Plans by selecting different limits."}
         // btnText="create"
         // onClickHandle={openCreate}
-        disabled={!!gmsConfig?.ccsStatus}
+        disabled={isCCsConnected}
       />
     </Fragment>
   ) : (
@@ -714,7 +707,7 @@ const SubscriberRateLimit: React.FC = () => {
                     handleOpenEditModal(activeIndex.index);
                   }}
                   buttonProps={{ size: "large" }}
-                  disabled={!!gmsConfig?.ccsStatus}
+                  disabled={isCCsConnected}
                 />
               )}
             </Paper>

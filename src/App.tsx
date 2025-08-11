@@ -5,66 +5,70 @@ import { createBrowserRouter, Navigate, Outlet } from "react-router-dom";
 import ProtectedRoute from "./routes/ProtectedRoute";
 import MainLayout from "./layout/Layout";
 import { LoadingFallback } from "./utils/LoadingFallback";
+import NotFound from "./pages/notFound/NotFound";
 
 // Lazy loaded components
 const Login = lazy(() => import("./pages/login/login"));
 const UrlFileUpload = lazy(() => import("./pages/webFiltering/UrlFileUpload"));
 const LogViewer = lazy(() => import("./pages/logs/Logs"));
 const Profile = lazy(() => import("./pages/profile/Profile"));
-const SubscribersList = lazy(() =>
-  import("./pages/subscriber/SubscribersList")
+const SubscribersList = lazy(
+  () => import("./pages/subscriber/SubscribersList")
 );
-const SubscribersActivities = lazy(() =>
-  import("./pages/subscriber/activities/Activites")
+const SubscribersActivities = lazy(
+  () => import("./pages/subscriber/activities/Activites")
 );
 const DpiPolicyList = lazy(() => import("./pages/dpiPolicy/DpiPolicyList"));
 const PlanPolicyView = lazy(() => import("./pages/planPolicy/PlanPolicyView"));
-const InterfaceList = lazy(() =>
-  import("./pages/interfaces/physical/InterfaceList")
+const InterfaceList = lazy(
+  () => import("./pages/interfaces/physical/InterfaceList")
 );
 const BridgeList = lazy(() => import("./pages/interfaces/bridge/BridgeList"));
 const RouteIP = lazy(() => import("./pages/staticRoutes/RouteIP"));
-const CreateUpdateViewStaticIP = lazy(() =>
-  import("./pages/staticRoutes/CreateUpdateViewStaticIP")
+const CreateUpdateViewStaticIP = lazy(
+  () => import("./pages/staticRoutes/CreateUpdateViewStaticIP")
 );
 const SettingsView = lazy(() => import("./pages/settings/SettingsView"));
 const NewAppGroupView = lazy(() => import("./pages/appGroup/NewAppGroupView"));
-const NewAppGroupCreateEdit = lazy(() =>
-  import("./pages/appGroup/NewAppGroupCreateEdit")
+const NewAppGroupCreateEdit = lazy(
+  () => import("./pages/appGroup/NewAppGroupCreateEdit")
 );
-const DnsSafeSearchView = lazy(() =>
-  import("./pages/dnsSafeSearch/DnsSafeSearchView")
+const DnsSafeSearchView = lazy(
+  () => import("./pages/dnsSafeSearch/DnsSafeSearchView")
 );
-const CreateOrEditDPIPolicy = lazy(() =>
-  import("./pages/dpiPolicy/CreateOrEditDPIPolicy")
+const CreateOrEditDPIPolicy = lazy(
+  () => import("./pages/dpiPolicy/CreateOrEditDPIPolicy")
 );
 const BannerList = lazy(() => import("./pages/banner/BannerList"));
 const DpiUpgrade = lazy(() => import("./pages/dpiUpgrade/DpiUpgrade"));
 const PcaketCapture = lazy(() => import("./pages/pcap/PacketCapture"));
 const HttpRedirect = lazy(() => import("./pages/httpRedirect/HttpRedirect"));
-const HttpEnrichment = lazy(() =>
-  import("./pages/httpEnrichment/HttpEnrichment")
+const HttpEnrichment = lazy(
+  () => import("./pages/httpEnrichment/HttpEnrichment")
 );
 const Shunting = lazy(() => import("./pages/shunting/Shunting"));
 const UrlPolicies = lazy(() => import("./pages/urlPolicies/UrlPolicies"));
-const AppGroupPolicies = lazy(() =>
-  import("./pages/appGroupPolicies/AppGroupPolicies")
+const AppGroupPolicies = lazy(
+  () => import("./pages/appGroupPolicies/AppGroupPolicies")
 );
-const SubscriberProfile = lazy(() =>
-  import("./pages/subscriberProfile/SubscriberProfile")
+const SubscriberProfile = lazy(
+  () => import("./pages/subscriberProfile/SubscriberProfile")
 );
-const SubscriberAppGroup = lazy(() =>
-  import("./pages/subscriberAppGroup/SubscriberAppGroup")
+const SubscriberAppGroup = lazy(
+  () => import("./pages/subscriberAppGroup/SubscriberAppGroup")
 );
-const SubscriberAppGroupRateLimit = lazy(() =>
-  import("./pages/subscriberAppGroupRateLimit/SubscriberAppGroupRateLimit")
+const SubscriberAppGroupRateLimit = lazy(
+  () =>
+    import("./pages/subscriberAppGroupRateLimit/SubscriberAppGroupRateLimit")
 );
-const AppGroupRateLimit = lazy(() =>
-  import("./pages/appGroupRateLimit/AppGroupRateLimit")
+const AppGroupRateLimit = lazy(
+  () => import("./pages/appGroupRateLimit/AppGroupRateLimit")
 );
-const SubscriberRateLimit = lazy(() =>
-  import("./pages/subscriberRateLimit/SubscriberRateLimit")
+const SubscriberRateLimit = lazy(
+  () => import("./pages/subscriberRateLimit/SubscriberRateLimit")
 );
+const ContainerList = lazy(() => import("./pages/monitor/ContainersList"));
+const ContainerStats = lazy(() => import("./pages/monitor/ContainerStats"));
 
 // Wrapper component for lazy loaded routes
 const LazyWrapper = ({
@@ -188,6 +192,19 @@ const router = createBrowserRouter([
             ],
           },
           {
+            path: "monitor/containers",
+            children: [
+              {
+                index: true,
+                element: <LazyWrapper Component={ContainerList} />,
+              },
+              {
+                path: ":id/stats",
+                element: <LazyWrapper Component={ContainerStats} />,
+              },
+            ],
+          },
+          {
             path: "interfaces",
             children: [
               {
@@ -308,6 +325,7 @@ const router = createBrowserRouter([
       },
     ],
   },
+  { path: "*", element: <NotFound /> },
 ]);
 
 export default router;

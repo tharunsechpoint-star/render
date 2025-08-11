@@ -2,7 +2,7 @@ import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import type { JSX } from "react";
 import { useNavigate } from "react-router-dom";
 import { Main } from "../../components/buttons/drawer/InnerDrawer";
-import CloseIcon from '@mui/icons-material/Close';
+import CloseIcon from "@mui/icons-material/Close";
 import {
   Box,
   Button,
@@ -48,6 +48,7 @@ import { getInterfaces } from "../interfaces/physical/physicalInterfaceService";
 import SystemConfigNoGms from "./SystemConfigNoGms";
 import { GridSaveAltIcon } from "@mui/x-data-grid";
 import { FileCopyOutlined } from "@mui/icons-material";
+import { useZustandStore } from "../../context/zustandStore";
 
 interface TypoProps {
   title: string;
@@ -314,8 +315,6 @@ const SettingsView = (props: Props) => {
   const [deviceIdInput, setDeviceIdInput] = useState("");
   const [isDeviceIdValid, setIsDeviceIdValid] = useState(false);
 
-
-
   const [hostName, setHostName] = useState<string>("");
   const [location, setLocation] = useState<string>("");
   const [primaryIp, setPrimaryIp] = useState<string>("");
@@ -329,7 +328,8 @@ const SettingsView = (props: Props) => {
   );
   const [secondaryIp, setSecondaryIp] = useState<string>("");
   const [secondaryIpError, setSecondaryIpError] = useState<string>("");
-  const [isSecondaryIPEdited, setIsSecondaryIPEdited] = useState<boolean>(false);
+  const [isSecondaryIPEdited, setIsSecondaryIPEdited] =
+    useState<boolean>(false);
   const [secondaryMetadataIp, setSecondaryMetadataIp] = useState<string>("");
   const [secondaryMetadataIpError, setSecondaryMetadataIpError] = useState<
     string
@@ -343,11 +343,12 @@ const SettingsView = (props: Props) => {
   const [meta1Error1, setMeta1Error] = useState<string>("");
   const [meta2, setMeta2] = useState<string>("");
   const [meta2Error, setMeta2Error] = useState<string>("");
-  const [isMeta2Edited, setIsMeta2Edited] = useState<boolean>(false)
+  const [isMeta2Edited, setIsMeta2Edited] = useState<boolean>(false);
   const [lowPort, setLowPort] = useState<number>(12000);
   const [lowPortError, setLowPortError] = useState<string>("");
   const [highPort, setHighPort] = useState<number>(13000);
   const [highPortError, setHighPortError] = useState<string>("");
+  const { isCCsConnected, setIsCCsConnected } = useZustandStore();
 
   const {
     data: interfaces = [],
@@ -428,6 +429,18 @@ const SettingsView = (props: Props) => {
       setMeta2(initialConfigRef.current.meta2);
 
       setShowSaveButton(false);
+      setHostName(ccsConfig.hostname as string);
+      setLocation(ccsConfig.location as string);
+      setMgmtIpFirst(ccsConfig.mgmtIpFirst as string);
+      setMang1(ccsConfig.mgmtIpFirst as string);
+      if (
+        ccsConfig?.ccsStatus === "REGISTRATION_ACCEPTED" ||
+        ccsConfig?.ccsStatus === "DEREGISTRATION_PENDING"
+      ) {
+        setIsCCsConnected(true);
+      } else {
+        setIsCCsConnected(false);
+      }
     }
   }, [ccsConfig]);
 
@@ -532,26 +545,30 @@ const SettingsView = (props: Props) => {
     // Handle interface validation for IPv4
     if (type === "interfaceIPv4" && isValidIPv4) {
       const validPrefixes = globalInterfaces
-        .map(intf => intf.ipv4Address)
+        .map((intf) => intf.ipv4Address)
         .filter(Boolean)
-        .map(ip => ip!.split(".").slice(0, 3).join("."));
+        .map((ip) => ip!.split(".").slice(0, 3).join("."));
 
-      if (!validPrefixes.some(prefix => ipPart.startsWith(prefix + "."))) {
-        return `IP should start with one of: ${[...new Set(validPrefixes)].join(", ")}.xxx`;
+      if (!validPrefixes.some((prefix) => ipPart.startsWith(prefix + "."))) {
+        return `IP should start with one of: ${[...new Set(validPrefixes)].join(
+          ", "
+        )}.xxx`;
       }
     }
 
     if (type === "interfaceIPv6" && isValidIPv6) {
       const validPrefixes = globalInterfaces
-        .map(intf => intf.ipv6Address)
+        .map((intf) => intf.ipv6Address)
         .filter(Boolean)
         .map(ip => {
           const groups = ip!.split(":");
           return groups.slice(0, 4).join(":");
         });
 
-      if (!validPrefixes.some(prefix => ipPart.startsWith(prefix + ":"))) {
-        return `IPv6 should start with one of: ${[...new Set(validPrefixes)].join(", ")}:xxxx:xxxx:xxxx:xxxx`;
+      if (!validPrefixes.some((prefix) => ipPart.startsWith(prefix + ":"))) {
+        return `IPv6 should start with one of: ${[
+          ...new Set(validPrefixes),
+        ].join(", ")}:xxxx:xxxx:xxxx:xxxx`;
       }
     }
 
@@ -567,7 +584,7 @@ const SettingsView = (props: Props) => {
   ) => {
     const value = e.target.value;
     console.log("checkBalu", value);
-    setMasterValue(value)
+    setMasterValue(value);
 
     const err = validateIp(value);
     setMasterErr(err);
@@ -575,21 +592,20 @@ const SettingsView = (props: Props) => {
     if (!isSlaveEdited && setSlaveValue) {
       setSlaveValue(value)
     }
-  }
+  };
 
-  const handleAutoCopySlaveChange = (e: any,
+  const handleAutoCopySlaveChange = (
+    e: any,
     setSlaveValue: React.Dispatch<React.SetStateAction<string>>,
     setIsSlaveEdited: React.Dispatch<React.SetStateAction<boolean>>,
     setSlaveErr: React.Dispatch<React.SetStateAction<string>>
   ) => {
     const value = e.target.value;
-    setSlaveValue(value)
-    setIsSlaveEdited(true)
+    setSlaveValue(value);
+    setIsSlaveEdited(true);
 
-    setSlaveErr(validateIp(value))
-  }
-
-
+    setSlaveErr(validateIp(value));
+  };
 
   const handleChangePort = (e: any, type: "low" | "high") => {
     const portValue = Number(e.target.value);
@@ -1570,21 +1586,21 @@ const SettingsView = (props: Props) => {
                     <SvgComponent
                       icon="delete"
                       style={{
-                        fill: '#fff',
-                        width: '16px',
-                        height: '16px',
+                        fill: "#fff",
+                        width: "16px",
+                        height: "16px",
                       }}
                     />
                   }
                   sx={{
-                    color: '#fff',
-                    borderColor: '#D92D20',
-                    textTransform: 'none',
-                    fontSize: '14px',
+                    color: "#fff",
+                    borderColor: "#D92D20",
+                    textTransform: "none",
+                    fontSize: "14px",
                     fontWeight: 600,
-                    lineHeight: '20px',
-                    padding: '10px 16px',
-                    borderRadius: '8px',
+                    lineHeight: "20px",
+                    padding: "10px 16px",
+                    borderRadius: "8px",
                   }}
                 >
                   Deregister
@@ -1622,8 +1638,8 @@ const SettingsView = (props: Props) => {
         dilogMaxWidth={dailogMaxWidth}
         btnProps={{
           sx: {
-            backgroundColor: '#ffa154'
-          }
+            backgroundColor: "#ffa154",
+          },
         }}
         btnType="submit"
         slotProps={{
@@ -1685,7 +1701,6 @@ const SettingsView = (props: Props) => {
         confirmText="This request will be sent to CCS for admin approval. The device will remain active until the request is accepted."
         description="Please type"
       />
-
 
     </Main>
   );

@@ -27,9 +27,9 @@ import CreateOrEditSubscriber from "./CreateOrEditSubscriber";
 import ViewSubscriberIPs from "./ViewSubscriberIPs";
 import ConfirmModal from "../../components/ConfirmModal";
 import AppDrawer from "../../components/AppDrawer";
-import { useCcsConfig } from "../../hooks/useCcsConfig";
 import ViewSubscriberDetails from "./ViewSubscriberDetails";
 import { useNavigate, Outlet, useLocation, Link } from "react-router-dom";
+import { useZustandStore } from "../../context/zustandStore";
 
 // Interface for SubscriberData to match the expected format in CreateOrEditSubscriber
 export interface SubscriberData {
@@ -66,14 +66,6 @@ const SubscribersList = () => {
 
   // State to store total count of subscribers from API
   const [totalSubscriberCount, setTotalSubscriberCount] = useState<number>(0);
-
-  const {
-    data: ccsConfig,
-    isLoading: ccsLoading,
-    isError: ccsError,
-    error,
-    refetch: refetchCcs,
-  } = useCcsConfig();
 
   const {
     data: response,
@@ -390,7 +382,7 @@ const SubscribersList = () => {
     //           <IconButton
     //             size="small"
     //             onClick={() => handleEditSubscriber(params.row)}
-    //             disabled={!!ccsConfig?.ccsStatus}
+    //             disabled={isCCsConnected}
     //           >
     //             <SvgComponent
     //               icon="edit"
@@ -505,7 +497,7 @@ const SubscribersList = () => {
               icon="add"
               color={"primary"}
               handleOnclick={handleAddSubscriber}
-              disabled={!!ccsConfig?.ccsStatus}
+              disabled={isCCsConnected}
             />
           </Box> */}
         </Paper>
@@ -548,7 +540,7 @@ const SubscribersList = () => {
                     icon="delete"
                     color={"primary"}
                     disabled={
-                      selectedRows.length === 0 || !!ccsConfig?.ccsStatus
+                      selectedRows.length === 0 || isCCsConnected
                     }
                     handleOnclick={handleOpenDeleteModal}
                   />
