@@ -164,7 +164,7 @@ const ViewSubscriberDetails = ({
     return [
       subscriber?.subscriberId || "SUBID",
       subscriber?.country || "-",
-      (subscriber?.ipv4Count + subscriber?.ipv6Count).toString() || "-",
+      subscriber?.count.toString() || "-",
     ];
   }, [subscriber]);
   const profileKeys = ["Profile Name", "DNS Safe Search"];

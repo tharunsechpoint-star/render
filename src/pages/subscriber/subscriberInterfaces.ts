@@ -14,8 +14,7 @@ export interface Subscriber {
   name: string;
   country: string;
   subscriberId: string;
-  ipv4Count: number;
-  ipv6Count: number;
+  count:number;
 }
 
 export interface SubscriberCreatePayload {

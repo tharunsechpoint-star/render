@@ -112,8 +112,7 @@ const SubscribersList = () => {
       name: subscriber.name,
       country: subscriber.country,
       subscriberId: subscriber.subscriberId,
-      ipv4Count: subscriber.ipv4Count,
-      ipv6Count: subscriber.ipv6Count,
+      count: subscriber.count,
     };
   };
 
@@ -239,45 +238,8 @@ const SubscribersList = () => {
     //   sortable: false, // Disable sorting
     // },
     {
-      field: "ipv4Count",
-      headerName: "IPv4",
-      flex: 1,
-      sortable: false, // Disable sorting
-      renderCell: (
-        params: GridRenderCellParams<
-          Subscriber,
-          any,
-          any,
-          GridTreeNodeWithRender
-        >
-      ) => {
-        return (
-          <Box
-            sx={{
-              display: "flex",
-              alignItems: "center",
-              width: "100%",
-              height: "100%",
-            }}
-          >
-            <Typography
-              sx={{
-                fontWeight: 400,
-                color: theme.palette.info.main,
-                textDecoration: "underline",
-                cursor: "pointer",
-              }}
-              onClick={() => handleViewSubscriberIPs(params.row)}
-            >
-              {params.value}
-            </Typography>
-          </Box>
-        );
-      },
-    },
-    {
-      field: "ipv6Count",
-      headerName: "IPv6",
+      field: "count",
+      headerName: "Ips",
       flex: 1,
       sortable: false, // Disable sorting
       renderCell: (
