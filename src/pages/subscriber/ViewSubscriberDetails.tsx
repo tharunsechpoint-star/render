@@ -1,9 +1,21 @@
-import React, { type ReactNode } from "react";
+import { useMemo } from "react";
+import type { ReactNode } from "react";
 import type { Subscriber } from "./subscriberInterfaces";
 import AppDrawer from "../../components/AppDrawer";
-import { Divider, Paper, Stack, Typography, useTheme } from "@mui/material";
+import {
+  Box,
+  Divider,
+  Paper,
+  Stack,
+  Typography,
+  useTheme,
+} from "@mui/material";
+import type { SxProps } from "@mui/material";
 import DotComponent from "../../components/DotComponent";
 import { useNavigate } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import { getSubscriberDetails } from "./subscriberService";
+import { getFormattedDate } from "../../common/helper/helper";
 
 interface SectionProps {
   title: string;
@@ -15,7 +27,7 @@ const Section = ({ title, defaultComponent }: SectionProps) => {
   return (
     <Stack
       sx={{
-        height: "inherit",
+        height: "100%",
         borderRadius: "0px 0px 8px 8px",
         flex: 1,
       }}
@@ -140,30 +152,65 @@ const ViewSubscriberDetails = ({
   subscriber,
 }: ViewSubscriberDetailsProps) => {
   const theme = useTheme();
-  const basicInfoKeys = ["Sub ID", "Location", "IPv4", "IPv6"];
-  const attachedFilesKeys = [
-    "Profile Name",
-    "DNS Safe Search",
-    "URL File Attached",
-  ];
+  const basicInfoKeys = ["Sub ID", "Location", "IP"];
+  const { data: subscriberDetails } = useQuery({
+    queryKey: ["getSubscriberDetails", subscriber?.id],
+    queryFn: () => getSubscriberDetails(Number(subscriber?.id)),
+    select: (data) => data.data,
+    enabled: !!subscriber?.id,
+    retry: false,
+  });
+  const basicInfoValues = useMemo(() => {
+    return [
+      subscriber?.subscriberId || "SUBID",
+      subscriber?.country || "-",
+      subscriber?.count.toString() || "-",
+    ];
+  }, [subscriber]);
+  const profileKeys = ["Profile Name", "DNS Safe Search"];
   const assignedPlanKeys = ["Plan Name", "Download / Upload", "Applied On"];
   const appGroupBlockedKeys = ["App Groups"];
 
-  const basicInfoValues = [
-    subscriber.subscriberId,
-    subscriber.country,
-    subscriber.subscriberIps
-      .filter((ip) => ip.ipType === "ipv4")
-      .map((ip) => ip.ipaddress)
-      .join(","),
-    subscriber.subscriberIps
-      .filter((ip) => ip.ipType === "ipv6")
-      .map((ip) => ip.ipaddress)
-      .join(","),
-  ];
-  const attachedFilesValues = ["Jaadu", "No", "John doe"];
-  const assignedPlanValues = ["Jaadu", "100mbps", "John doe"];
-  const appGroupBlockedValues = ["Jaadu"];
+  const profileValues = useMemo(() => {
+    return [
+      subscriberDetails?.profile?.name || "-",
+      subscriberDetails?.profile?.dnsSafeSearch ? "ENABLED" : "DISABLED",
+    ];
+  }, [subscriberDetails]);
+  const assignedPlanValues = useMemo(() => {
+    return [
+      subscriberDetails?.rateLimiting?.name || "-",
+      `${subscriberDetails?.rateLimiting?.download} / ${subscriberDetails?.rateLimiting?.upload}`,
+      getFormattedDate(subscriberDetails?.rateLimiting?.updatedAt as string) ||
+        "-",
+    ];
+  }, [subscriberDetails]);
+  const appGroupBlockedValues = useMemo(() => {
+    return (
+      subscriberDetails?.appGroupBlocking?.map((appGroup) => appGroup.name) || [
+        "-",
+      ]
+    );
+  }, [subscriberDetails]);
+
+  const appGrouprateLimiValues = useMemo(() => {
+    return (
+      subscriberDetails?.appGroupRateLimiting?.map(
+        (appGroupRate) =>
+          `${appGroupRate.appGroup.name}  (${appGroupRate.planPolicy.name})`
+      ) || ["-"]
+    );
+  }, [subscriberDetails]);
+
+  const paperStyles: SxProps = {
+    display: "flex",
+    flexDirection: "column",
+    gap: 2,
+    padding: 2,
+    borderRadius: "0px 0px 8px 8px",
+    boxShadow: theme.customShadows.md,
+    flex: 1,
+  };
 
   return (
     <AppDrawer
@@ -172,20 +219,17 @@ const ViewSubscriberDetails = ({
       title={`Sub ID: ${subscriber.subscriberId}` || "Subscriber Details"}
       content={
         <Stack gap={1} sx={{ width: "100%", height: "100%" }}>
-          <Stack direction={"row"} gap={1} flexWrap={"wrap"}>
-            {/* <Section
+          <Box
+            sx={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fill,minmax(380px,1fr))",
+              gap: 1,
+            }}
+          >
+            <Section
               title="Basic Information"
               defaultComponent={
-                <Paper
-                  sx={{
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: 2,
-                    padding: 2,
-                    borderRadius: "8px",
-                    boxShadow: theme.customShadows.md,
-                  }}
-                >
+                <Paper sx={paperStyles}>
                   <Stack direction={"row"} gap={1}>
                     <BasicInfoKeys
                       keys={basicInfoKeys}
@@ -195,45 +239,25 @@ const ViewSubscriberDetails = ({
                   </Stack>
                 </Paper>
               }
-            /> */}
+            />
             <Section
               title="Attached Profile"
               defaultComponent={
-                <Paper
-                  sx={{
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: 2,
-                    padding: 2,
-                    borderRadius: "8px",
-                    boxShadow: theme.customShadows.md,
-                  }}
-                >
+                <Paper sx={paperStyles}>
                   <Stack direction={"row"} gap={1}>
                     <BasicInfoKeys
-                      keys={attachedFilesKeys}
+                      keys={profileKeys}
                       url={`/subscriber/${subscriber.subscriberId}`}
                     />
-                    <BasicInfoValues values={attachedFilesValues} />
+                    <BasicInfoValues values={profileValues} />
                   </Stack>
                 </Paper>
               }
             />
-          </Stack>
-          <Stack direction={"row"} gap={1} flexWrap={"wrap"}>
             <Section
               title="Assigned Plan-Rate limiting"
               defaultComponent={
-                <Paper
-                  sx={{
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: 2,
-                    padding: 2,
-                    borderRadius: "8px",
-                    boxShadow: theme.customShadows.md,
-                  }}
-                >
+                <Paper sx={paperStyles}>
                   <Stack direction={"row"} gap={1}>
                     <BasicInfoKeys
                       keys={assignedPlanKeys}
@@ -247,17 +271,7 @@ const ViewSubscriberDetails = ({
             <Section
               title="App Group Blocked"
               defaultComponent={
-                <Paper
-                  sx={{
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: 2,
-                    padding: 2,
-                    borderRadius: "8px",
-                    boxShadow: theme.customShadows.md,
-                    height: "100%",
-                  }}
-                >
+                <Paper sx={paperStyles}>
                   <Stack direction={"row"} gap={1}>
                     <BasicInfoKeys
                       keys={appGroupBlockedKeys}
@@ -269,7 +283,22 @@ const ViewSubscriberDetails = ({
                 </Paper>
               }
             />
-          </Stack>
+            <Section
+              title="App Group RateLimit"
+              defaultComponent={
+                <Paper sx={paperStyles}>
+                  <Stack direction={"row"} gap={1}>
+                    <BasicInfoKeys
+                      keys={appGroupBlockedKeys}
+                      isLink={true}
+                      url={`/app-group`}
+                    />
+                    <BasicInfoValues values={appGrouprateLimiValues} />
+                  </Stack>
+                </Paper>
+              }
+            />
+          </Box>
         </Stack>
       }
     />

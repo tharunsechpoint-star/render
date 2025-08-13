@@ -467,8 +467,8 @@ const PolicyPanel: React.FC<PolicyPanelProps> = ({
             title="No files selected"
             subTitle={
               title.includes("Allow")
-                ? "Select uploaded URL, IPv4, or IPv6 files to assign them for whitelisting"
-                : "Select uploaded URL, IPv4, or IPv6 files to assign them for blacklisting"
+                ? "Select created app group assign them for app group policies"
+                : "Select created app group assign them for app group policies"
             }
             btnText={
               title.includes("Allow") ? "Add Allow List" : "Add Deny List"

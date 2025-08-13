@@ -31,9 +31,9 @@ type Props = {
   secondBtnLabel?: string;
   icon1?: IconName;
   icon2?: IconName;
-  headerComponent?:ReactNode
-  btnSize?:"small" | "medium" | "large",
-  disabledDefaultBtn?:boolean
+  headerComponent?: ReactNode;
+  btnSize?: "small" | "medium" | "large";
+  disabledDefaultBtn?: boolean;
   defaultBtnColor?:
     | "inherit"
     | "success"
@@ -53,6 +53,7 @@ type Props = {
   defaultBtnVariant?: "text" | "contained" | "outlined";
   secondBtnVariant?: "text" | "contained" | "outlined";
   apiLoading?: boolean;
+  bgWhite?: boolean;
 };
 
 const AppDrawer = ({
@@ -79,8 +80,9 @@ const AppDrawer = ({
   secondBtnVariant = "contained",
   apiLoading,
   headerComponent,
-  btnSize="medium",
-  disabledDefaultBtn=false
+  btnSize = "medium",
+  disabledDefaultBtn = false,
+  bgWhite = false,
 }: Props) => {
   const theme = useTheme();
   const belowXl = useMediaQuery(theme.breakpoints.down("xl"));
@@ -101,7 +103,8 @@ const AppDrawer = ({
             ? " 76.5vw"
             : biggerWidth && belowXl
             ? "calc(100% - 115px)"
-            : mediumWidth ? "620px"
+            : mediumWidth
+            ? "620px"
             : smallerWidth
             ? "350px"
             : customWidth
@@ -109,9 +112,9 @@ const AppDrawer = ({
             : "50vw",
           display: "flex",
           flexDirection: "column",
-          backgroundColor: "background.contentBgColor",
+          backgroundColor: bgWhite ? "background.paper" : "background.contentBgColor",
           overflowX: "auto",
-          height:'calc(100%-12px)'
+          height: "calc(100%-12px)",
         },
       }}
     >
@@ -144,7 +147,7 @@ const AppDrawer = ({
             display: "flex",
             alignItems: "center",
             gap: "10px",
-            width:'100%',
+            width: "100%",
           }}
         >
           <IconButton
@@ -168,7 +171,7 @@ const AppDrawer = ({
                 borderRadius: "8px",
                 backgroundColor: "background.bgColor",
                 color: "text.secondary",
-                maxWidth:'calc(100% - (152px + 16px))',
+                maxWidth: smallerWidth ? "100%" : "calc(100% - (152px + 16px))",
               }}
             >
               <Typography
@@ -184,13 +187,15 @@ const AppDrawer = ({
                   overflow: "hidden",
                   textOverflow: "ellipsis",
                   whiteSpace: "nowrap",
-                  width:'fit-content'
+                  width: "fit-content",
                 }}
               >
                 {title}
               </Typography>
             </Box>
-          ): headerComponent}
+          ) : (
+            headerComponent
+          )}
         </Box>
         {showActions && (
           <Box sx={{ display: "flex", gap: 1 }}>
@@ -199,14 +204,14 @@ const AppDrawer = ({
               disabled={apiLoading || disabledDefaultBtn}
               variant={defaultBtnVariant ?? "outlined"}
               startIcon={
-                  apiLoading ? (
+                apiLoading ? (
                   <CircularProgress size={"21px"} />
-                  ) : (
+                ) : (
                   <SvgComponent
                     icon={icon1 ?? "edit"}
                     style={{ fill: "currentcolor" }}
                   />
-                  )
+                )
               }
               // sx={{
               //   fontWeight: 600,
@@ -250,8 +255,8 @@ const AppDrawer = ({
           flex: 1,
           display: "flex",
           overflowX: "auto",
-          height:'100%',
-          padding:'8px',
+          height: "100%",
+          padding: "8px",
           // padding:'24px 24px 0px 24px',
         }}
       >

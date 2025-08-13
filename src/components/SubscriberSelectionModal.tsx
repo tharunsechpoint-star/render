@@ -109,7 +109,7 @@ const SubscriberSelectionModal: React.FC<SubscriberSelectionModalProps> = ({
       setSearchTerm("");
       setSelectAllMode("none");
       setIsInitialLoad(true);
-      
+
       // Clear any existing cache for this query to force fresh data
       queryClient.removeQueries({ queryKey });
     }
@@ -212,31 +212,44 @@ const SubscriberSelectionModal: React.FC<SubscriberSelectionModalProps> = ({
     }
 
     // If backend says all are selected and no local changes
-    if (isSelectAll === true && addedSubscribers.size === 0 && removedSubscribers.size === 0) {
+    if (
+      isSelectAll === true &&
+      addedSubscribers.size === 0 &&
+      removedSubscribers.size === 0
+    ) {
       return { checked: true, indeterminate: false };
     }
 
     // If backend says none are selected and no local changes
-    if (isSelectAll === false && addedSubscribers.size === 0 && removedSubscribers.size === 0) {
+    if (
+      isSelectAll === false &&
+      addedSubscribers.size === 0 &&
+      removedSubscribers.size === 0
+    ) {
       // Check if any individual items are selected to determine indeterminate state
-      const hasAnySelected = allSubscribers.some(sub => Boolean(sub.isAttached));
-      return { 
-        checked: false, 
-        indeterminate: hasAnySelected 
+      const hasAnySelected = allSubscribers.some((sub) =>
+        Boolean(sub.isAttached)
+      );
+      return {
+        checked: false,
+        indeterminate: hasAnySelected,
       };
     }
 
     // If there are local changes, calculate based on current state
-    const hasAnyChanges = addedSubscribers.size > 0 || removedSubscribers.size > 0;
+    const hasAnyChanges =
+      addedSubscribers.size > 0 || removedSubscribers.size > 0;
     if (hasAnyChanges) {
       // Calculate how many would be selected after applying changes
       let selectedCount = 0;
-      allSubscribers.forEach(sub => {
+      allSubscribers.forEach((sub) => {
         const wasInitiallyAttached = Boolean(sub.isAttached);
         const isAdded = addedSubscribers.has(Number(sub.id));
         const isRemoved = removedSubscribers.has(Number(sub.id));
-        
-        const wouldBeSelected = (wasInitiallyAttached && !isRemoved) || (!wasInitiallyAttached && isAdded);
+
+        const wouldBeSelected =
+          (wasInitiallyAttached && !isRemoved) ||
+          (!wasInitiallyAttached && isAdded);
         if (wouldBeSelected) selectedCount++;
       });
 
@@ -254,13 +267,21 @@ const SubscriberSelectionModal: React.FC<SubscriberSelectionModalProps> = ({
       return { checked: true, indeterminate: false };
     } else {
       // Check if any items are selected for indeterminate state
-      const hasAnySelected = allSubscribers.some(sub => Boolean(sub.isAttached));
-      return { 
-        checked: false, 
-        indeterminate: hasAnySelected 
+      const hasAnySelected = allSubscribers.some((sub) =>
+        Boolean(sub.isAttached)
+      );
+      return {
+        checked: false,
+        indeterminate: hasAnySelected,
       };
     }
-  }, [isSelectAll, selectAllMode, addedSubscribers, removedSubscribers, allSubscribers]);
+  }, [
+    isSelectAll,
+    selectAllMode,
+    addedSubscribers,
+    removedSubscribers,
+    allSubscribers,
+  ]);
 
   // Only create virtualizer when we have data and parentRef is ready
   const virtualizer = useVirtualizer({
@@ -410,14 +431,10 @@ const SubscriberSelectionModal: React.FC<SubscriberSelectionModalProps> = ({
       onSave({ removeAll: true });
     } else {
       // Individual selection mode
-      if (removedSubscribers.size === 0 && addedSubscribers.size === 0) {
-        onSave({ addAll: true });
-      } else {
-        onSave({
-          addSubscriberIds: Array.from(addedSubscribers),
-          removeSubscriberIds: Array.from(removedSubscribers),
-        });
-      }
+      onSave({
+        addSubscriberIds: Array.from(addedSubscribers),
+        removeSubscriberIds: Array.from(removedSubscribers),
+      });
     }
   }, [onSave, addedSubscribers, removedSubscribers, selectAllMode]);
 
@@ -429,22 +446,26 @@ const SubscriberSelectionModal: React.FC<SubscriberSelectionModalProps> = ({
     setRemovedSubscribers(new Set());
     setSelectAllMode("none");
     setIsInitialLoad(true);
-    
+
     // Clear cache when closing to ensure fresh data on next open
     queryClient.removeQueries({ queryKey });
-    
+
     onClose();
   }, [onClose, queryClient, queryKey]);
 
   // Show loading state when data is being fetched - improved logic
   const showLoading = isLoading;
-
+  const id = planPolicyId || appGroupId || profileId;
+  console.log(id);
   return (
     <CommonModal
       open={open}
       handleClose={handleClose}
       handleSave={handleSave}
       apiLoading={loading}
+      disabledSave={
+        removedSubscribers.size === 0 && addedSubscribers.size === 0
+      }
       slotProps={{
         paper: {
           sx: {
