@@ -166,12 +166,12 @@ const SubscriberAppGroup: React.FC = () => {
           }));
         }
 
-        showToast(response?.message, "success", 3000);
+        showToast(response?.message , "success", 3000);
         setEditModalOpen(false);
       } catch (error: any) {
         console.error("Error updating subscribers:", error);
         const errorMessage = error.response?.data?.message;
-        showToast(errorMessage, "error", 3000);
+        showToast(errorMessage || "Something went wrong", "error", 3000);
       } finally {
         setIsSaving(false);
       }
@@ -188,6 +188,7 @@ const SubscriberAppGroup: React.FC = () => {
     isError: isAppGroupsError,
     error,
     refetch,
+    isSuccess
   } = useQuery<
     AppGroupResponse<AppGroupListResponse>,
     AxiosError<Response>,
@@ -207,7 +208,7 @@ const SubscriberAppGroup: React.FC = () => {
   useEffect(() => {
     if (isAppGroupsError) {
       const errorMessage = error?.response?.data?.message || "";
-      showToast(errorMessage, "error", 3000);
+      showToast(errorMessage || "Something went wrong", "error", 3000);
     }
   }, [isAppGroupsError]);
 
@@ -224,10 +225,7 @@ const SubscriberAppGroup: React.FC = () => {
   // Use the data directly from the query, which is already transformed by the select function
   const memoizedAppGroups = useMemo(() => data || [], [data]);
 
-  // Debug log for memoized profiles
-  useEffect(() => {
-    console.log("Memoized profiles:", memoizedAppGroups);
-  }, [memoizedAppGroups]);
+  
 
   useEffect(() => {
     if (memoizedAppGroups && memoizedAppGroups.length > 0) {

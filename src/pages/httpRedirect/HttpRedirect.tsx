@@ -17,7 +17,13 @@ import type {
   GridRenderCellParams,
   GridTreeNodeWithRender,
 } from "@mui/x-data-grid";
-import React, { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
+import React, {
+  Fragment,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import CustomOutlinedInput from "../../components/OutlinedInput";
 import SvgComponent from "../../components/SvgComponent";
 import { Main } from "../../components/buttons/drawer/InnerDrawer";
@@ -36,7 +42,12 @@ import {
   updateRedirectUri,
 } from "../webFiltering/urlService";
 import FileProgressBtn from "../../components/button/FileProgressBtn";
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import type {
   CategoryFile,
   localServerFile,
@@ -53,7 +64,10 @@ import ConfirmSelectedDailog from "../../components/ConfirmSelectedDailog";
 import HeaderBtn from "../../components/header/HeaderBtn";
 import SomethingWentWrong from "../../components/SomethingWentWrong";
 import type { Theme } from "@emotion/react";
-import { byteToUnitConverterGraph, getFormattedDate } from "../../common/helper/helper";
+import {
+  byteToUnitConverterGraph,
+  getFormattedDate,
+} from "../../common/helper/helper";
 import AppDrawer from "../../components/AppDrawer";
 import { CcsStatusEnum } from "../settings/settingsInterface";
 import { useZustandStore } from "../../context/zustandStore";
@@ -136,7 +150,7 @@ const HttpRedirect = (props: Props) => {
     open: boolean;
   } | null>(null);
   const [apiFailed, setApiFailed] = useState<boolean>(false);
-  const {isCCsConnected} = useZustandStore();
+  const { isCCsConnected } = useZustandStore();
 
   const {
     data,
@@ -219,7 +233,9 @@ const HttpRedirect = (props: Props) => {
   });
   const handleDownloadHistoryFiles = () => {
     const activeCategory = "redirect";
-    const fileGroups: string[][] = selectedHistoryFiles.map((file) => [file.name]);
+    const fileGroups: string[][] = selectedHistoryFiles.map((file) => [
+      file.name,
+    ]);
 
     mutate(fileGroups);
   };
@@ -231,8 +247,6 @@ const HttpRedirect = (props: Props) => {
     setSelectedSingleFile(undefined);
     setOpenFileProfiles(false);
   };
-
-
 
   const { mutate: updateRedirect, isPending: isUpdating } = useMutation({
     mutationKey: ["updateRedirectUri"],
@@ -273,25 +287,24 @@ const HttpRedirect = (props: Props) => {
     name: "hashed",
   });
 
-
   const [selectedSinglefile, setSelectedSingleFile] = useState<
     string | undefined
   >(undefined);
 
-  const [selectedFilesApplied, setSelectedFilesApplied] = useState<CategoryFile[]>([]);
+  const [selectedFilesApplied, setSelectedFilesApplied] = useState<
+    CategoryFile[]
+  >([]);
 
-  const [selectedHistoryFiles, setSelectedHistoryFiles] = useState<CategoryFile[]>([]);
+  const [selectedHistoryFiles, setSelectedHistoryFiles] = useState<
+    CategoryFile[]
+  >([]);
   const { data: singleFile = null } = useQuery<
     { data: SingleFile; message: string },
     Error,
     SingleFile
   >({
     queryKey: ["singleFile", selectedSinglefile],
-    queryFn: () =>
-      getSingleFileDetails(
-        selectedSinglefile,
-        "redirect"
-      ),
+    queryFn: () => getSingleFileDetails(selectedSinglefile, "redirect"),
     select: (response) => response.data,
     enabled: !!selectedSinglefile,
   });
@@ -321,12 +334,13 @@ const HttpRedirect = (props: Props) => {
 
     setSelectedFiles((prev) =>
       isAllSelected
-        ? prev.filter(
-          (file) => !selectableFiles.some((s) => s.id === file.id)
-        )
-        : [...prev, ...selectableFiles.filter(
-          (file) => !prev.some((sel) => sel.id === file.id)
-        )]
+        ? prev.filter((file) => !selectableFiles.some((s) => s.id === file.id))
+        : [
+            ...prev,
+            ...selectableFiles.filter(
+              (file) => !prev.some((sel) => sel.id === file.id)
+            ),
+          ]
     );
 
     setSelectedFilesApplied([]);
@@ -358,7 +372,8 @@ const HttpRedirect = (props: Props) => {
     setSelectedHistoryFiles((prev) => {
       const isSelected = prev.some((f) => f.id === file.id);
       return {
-        ...prev, [category]: isSelected
+        ...prev,
+        [category]: isSelected
           ? prev.filter((f) => f.id !== file.id)
           : [...prev, file],
       };
@@ -372,7 +387,7 @@ const HttpRedirect = (props: Props) => {
     queryClient.invalidateQueries({
       queryKey: [
         "categoryFiles",
-        'redirect',
+        "redirect",
         HDenyRowsPerpage,
         HDenyPage,
         debouncedHDenySearch,
@@ -410,7 +425,7 @@ const HttpRedirect = (props: Props) => {
         </Typography>
       </Box>
     );
-  }
+  };
   const Centered = ({
     sx,
     children,
@@ -450,12 +465,10 @@ const HttpRedirect = (props: Props) => {
     );
   };
   const isIndeterminate =
-    selectedFiles?.length > 0 &&
-    selectedFiles?.length < categoryFiles.length;
+    selectedFiles?.length > 0 && selectedFiles?.length < categoryFiles.length;
 
   const isAllSelected =
-    selectedFiles?.length > 0 &&
-    selectedFiles?.length === categoryFiles.length;
+    selectedFiles?.length > 0 && selectedFiles?.length === categoryFiles.length;
 
   const httpRedirectColumn = (showUnderLine: boolean): GridColDef[] => {
     const columns: GridColDef[] = [
@@ -485,9 +498,7 @@ const HttpRedirect = (props: Props) => {
                 params.row.status === "deleting" ||
                 params.row.status === "deleted"
               }
-              checked={selectedFiles?.some(
-                (file) => file.id === params.row.id
-              )}
+              checked={selectedFiles?.some((file) => file.id === params.row.id)}
               onChange={() => handleRowCheck(params.row)}
             />
           );
@@ -544,7 +555,13 @@ const HttpRedirect = (props: Props) => {
         minWidth: 150,
         renderCell: (params) => (
           <Centered>
-            <Typography sx={{ fontSize: "14px", height: "fit-content", textTransform: 'capitalize' }}>
+            <Typography
+              sx={{
+                fontSize: "14px",
+                height: "fit-content",
+                textTransform: "capitalize",
+              }}
+            >
               {params.value}
             </Typography>
           </Centered>
@@ -585,7 +602,7 @@ const HttpRedirect = (props: Props) => {
                   }
                 }}
                 onKeyDown={(e) => {
-                  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+                  if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
                     e.stopPropagation();
                   }
                 }}
@@ -609,8 +626,8 @@ const HttpRedirect = (props: Props) => {
                 isInProgress
                   ? theme.palette.info.light
                   : isDeleting
-                    ? theme.palette.error.light
-                    : undefined
+                  ? theme.palette.error.light
+                  : undefined
               }
             >
               <Typography
@@ -622,16 +639,16 @@ const HttpRedirect = (props: Props) => {
                   color: isInProgress
                     ? theme.palette.info.main
                     : isDeleting
-                      ? theme.palette.error.light
-                      : "text.primary",
+                    ? theme.palette.error.light
+                    : "text.primary",
                   textAlign: "center",
                 }}
               >
                 {isInProgress
                   ? "In Progress"
                   : isDeleting
-                    ? "Deleting..."
-                    : params.value}
+                  ? "Deleting..."
+                  : params.value}
               </Typography>
             </Centered>
           );
@@ -670,7 +687,7 @@ const HttpRedirect = (props: Props) => {
               >
                 {/* <Centered> */}
                 {editingRedirectUriId &&
-                  editingRedirectUriId === params.row.id ? (
+                editingRedirectUriId === params.row.id ? (
                   isUpdating ? (
                     <CircularProgress size={22} />
                   ) : (
@@ -700,42 +717,47 @@ const HttpRedirect = (props: Props) => {
                     </Tooltip>
                   )
                 ) : null}
-                {!isInProgress && <FileProgressBtn
-                  uploadFunction={multiUploadNonClassifiedFiles}
-                  type={"redirect"}
-                  onSuccess={handleOnUploadSuccess}
-                  acceptedFileTypes=".txt,*"
-                  buttonText="Overwrite"
-                  buttonIcon="upload"
-                  iconVariant={true}
-                  buttonProps={{
-                    variant: "outlined",
-                    sx: {
-                      padding: "0px",
-                      minWidth: "26px",
-                      minHeight: "26px",
-                      borderRadius: '4px',
-                      "& .icon": { width: "20px", height: "20px" },
-                    },
-                  }}
-                  fileName={params.row.name}
-                  disabled={isCCsConnected}
-                />
-                }
-
-                {<IconButton
-                  sx={{
-                    padding: "6px",
-                    margin: "0",
-                    color: params.row.isAttached ? "#2196F3" : "text.secondary",
-                  }}
-                  onClick={() => handleViewProfiles(params.row)}
-                >
-                  <SvgComponent
-                    icon={"attachFiles"}
-                    style={{ fill: "currentcolor" }}
+                {!isInProgress && (
+                  <FileProgressBtn
+                    uploadFunction={multiUploadNonClassifiedFiles}
+                    type={"redirect"}
+                    onSuccess={handleOnUploadSuccess}
+                    acceptedFileTypes=".txt,*"
+                    buttonText="Overwrite"
+                    buttonIcon="upload"
+                    iconVariant={true}
+                    buttonProps={{
+                      variant: "outlined",
+                      sx: {
+                        padding: "0px",
+                        minWidth: "26px",
+                        minHeight: "26px",
+                        borderRadius: "4px",
+                        "& .icon": { width: "20px", height: "20px" },
+                      },
+                    }}
+                    fileName={params.row.name}
+                    disabled={isCCsConnected}
                   />
-                </IconButton>}
+                )}
+
+                {
+                  <IconButton
+                    sx={{
+                      padding: "6px",
+                      margin: "0",
+                      color: params.row.isAttached
+                        ? "#2196F3"
+                        : "text.secondary",
+                    }}
+                    onClick={() => handleViewProfiles(params.row)}
+                  >
+                    <SvgComponent
+                      icon={"attachFiles"}
+                      style={{ fill: "currentcolor" }}
+                    />
+                  </IconButton>
+                }
               </Box>
             </Centered>
           );
@@ -801,22 +823,20 @@ const HttpRedirect = (props: Props) => {
     refetch: fetchLocalServerFiles,
   } = useLocalServerFile();
 
-  const {
-    mutate: saveServerFiles,
-    isPending: isServerFilePending,
-  } = useMutation({
-    mutationKey: ["postLocalServerFiles"],
-    mutationFn: (payload: payloadLocalServerFiles) =>
-      postLocalServerFiles(payload),
-    onSuccess: async (response) => {
-      handleCancelLocalServer();
-      await refetchFiles();
-      // handleOnUploadSuccess();
-    },
-    onError: (err: any) => {
-      showToast(err.response.data.message || "Something went wrong", "error");
-    },
-  });
+  const { mutate: saveServerFiles, isPending: isServerFilePending } =
+    useMutation({
+      mutationKey: ["postLocalServerFiles"],
+      mutationFn: (payload: payloadLocalServerFiles) =>
+        postLocalServerFiles(payload),
+      onSuccess: async (response) => {
+        handleCancelLocalServer();
+        await refetchFiles();
+        // handleOnUploadSuccess();
+      },
+      onError: (err: any) => {
+        showToast(err.response.data.message || "Something went wrong", "error");
+      },
+    });
   const handleSaveLocalServerFiles = () => {
     const payload: payloadLocalServerFiles = {
       type: "redirect",
@@ -835,24 +855,22 @@ const HttpRedirect = (props: Props) => {
     setApiFailed(true);
     refetchFiles();
   };
-const handleRemoveFile = (fileName: string) => {
-  setSelectedFiles((prevSelected) => {
-    const updatedList = prevSelected.filter(
-      (selectedItem) => selectedItem.name !== fileName
-    );
+  const handleRemoveFile = (fileName: string) => {
+    setSelectedFiles((prevSelected) => {
+      const updatedList = prevSelected.filter(
+        (selectedItem) => selectedItem.name !== fileName
+      );
 
-    if (updatedList.length === 0) {
-      handleCloseConfirmFile();
-    }
+      if (updatedList.length === 0) {
+        handleCloseConfirmFile();
+      }
 
-    return updatedList;
-  });
-};
+      return updatedList;
+    });
+  };
 
   const handleConfirmDelete = () => {
-    const names: string[] = selectedFiles?.map(
-      (item) => item.name
-    );
+    const names: string[] = selectedFiles?.map((item) => item.name);
     mutation.mutate(names);
   };
   const handleCloseConfirmFile = () => {
@@ -935,11 +953,11 @@ const handleRemoveFile = (fileName: string) => {
       </Paper>
       <Stack
         sx={{
-          flex: 1,
           paddingX: "6px",
           paddingY: "8px",
           paddingBottom: "0px",
         }}
+        direction={"row"}
       >
         <Paper
           sx={{
@@ -971,17 +989,19 @@ const handleRemoveFile = (fileName: string) => {
               }}
             />
           </Box>
-          <HeaderBtn
-            title="Delete"
-            icon="delete"
-            color={"error"}
-            handleOnclick={handleOpenConfirmFile}
-            disabled={
-             isCCsConnected ||
-              selectedFiles?.length === 0 ||
-              selectedFilesApplied?.length > 0
-            }
-          />
+          <Box>
+            <HeaderBtn
+              title="Delete"
+              icon="delete"
+              color={"error"}
+              handleOnclick={handleOpenConfirmFile}
+              disabled={
+                isCCsConnected ||
+                selectedFiles?.length === 0 ||
+                selectedFilesApplied?.length > 0
+              }
+            />
+          </Box>
         </Paper>
       </Stack>
       {/* <CommonDataGridTable
@@ -1108,9 +1128,7 @@ const handleRemoveFile = (fileName: string) => {
                         checked={selectedHistoryFiles?.some(
                           (file) => file.id === item.id
                         )}
-                        onChange={() =>
-                          handleHistoryRowCheck(item, "redirect")
-                        }
+                        onChange={() => handleHistoryRowCheck(item, "redirect")}
                         onClick={(e: any) => e.preventDefault()}
                       />
                       <Typography
@@ -1247,11 +1265,7 @@ const handleRemoveFile = (fileName: string) => {
         loading={loadingFiles}
         slots={{
           noRowsOverlay: () =>
-            CustomNoRowsOverlay(
-              isCCsConnected,
-              handleLocalServer,
-              onSuccess
-            ),
+            CustomNoRowsOverlay(isCCsConnected, handleLocalServer, onSuccess),
         }}
         rowHeight={50}
         shadowHover={true}

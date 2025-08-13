@@ -1,4 +1,3 @@
-
 import {
   alpha,
   Box,
@@ -103,7 +102,7 @@ const PlanPolicyView = () => {
   const [deBounceText, setDebounceText] = useState<string>("");
   const [confirmDialogOpen, setConfirmDialogOpen] = useState<boolean>(false);
   const [apiFailed, setApiFailed] = useState(false);
-  const {isCCsConnected} = useZustandStore();
+  const { isCCsConnected } = useZustandStore();
 
   useEffect(() => {
     if (location.pathname === "/plan-policy/create") {
@@ -116,11 +115,13 @@ const PlanPolicyView = () => {
     setParticularPlan(null);
   };
 
-  const { data, isLoading, isError, refetch: refetchPolicies } = usePolicies(
-    chunkSize,
-    page,
-    deBounceText
-  );
+  const {
+    data,
+    isLoading,
+    isError,
+    refetch: refetchPolicies,
+    isSuccess,
+  } = usePolicies(chunkSize, page, deBounceText);
   const planPolicyList: PlanPolicyList[] =
     data?.data.map((item: PlanPolicyList, index: number) => {
       return {
@@ -160,7 +161,8 @@ const PlanPolicyView = () => {
   const handleChangeRowsPerPage = async (
     event: React.ChangeEvent<HTMLInputElement>
   ) => {
-    const rowsPerPage = parseInt(event.target.value, chunkSize);
+    const rowsPerPage = parseInt(event.target.value, 10);
+    console.log(rowsPerPage);
     setChunkSize(rowsPerPage);
     await refetchPolicies();
   };
@@ -493,15 +495,17 @@ const PlanPolicyView = () => {
     mutate(particularPlan?.name || "");
   };
   useEffect(() => {
-    if (apiFailed && !isError) {
+    if (isError) {
+      setApiFailed(true);
+    } else if (apiFailed && isSuccess && !isError) {
       setApiFailed(false); // ✅ Reset state before retrying
     }
-  }, [apiFailed, isError]);
+  }, [apiFailed, isError, isSuccess]);
 
   const handleRetry = useCallback(async () => {
     setApiFailed(true); // ✅ Reset state before retrying
     await refetchPolicies();
-  }, [isError]);
+  }, []);
 
   return apiFailed || isError ? (
     <SomethingWentWrong onRetry={handleRetry} isLoading={isLoading} />
