@@ -14,7 +14,11 @@ import type { Subscriber } from "./subscriberInterfaces";
 import { useState, useEffect } from "react";
 import type { ChangeEvent } from "react";
 import SvgComponent from "../../components/SvgComponent";
-import type { GridColDef } from "@mui/x-data-grid";
+import type {
+  GridColDef,
+  GridRenderCellParams,
+  GridTreeNodeWithRender,
+} from "@mui/x-data-grid";
 
 import HeaderBtn from "../../components/header/HeaderBtn";
 import SearchInputs from "../../components/SearchInputs";
@@ -27,17 +31,12 @@ import CreateOrEditSubscriber from "./CreateOrEditSubscriber";
 import ViewSubscriberIPs from "./ViewSubscriberIPs";
 import ConfirmModal from "../../components/ConfirmModal";
 import AppDrawer from "../../components/AppDrawer";
-import { useCcsConfig } from "../../hooks/useCcsConfig";
 import ViewSubscriberDetails from "./ViewSubscriberDetails";
 import { useNavigate, Outlet, useLocation, Link } from "react-router-dom";
+import { useZustandStore } from "../../context/zustandStore";
+import NewCreateOrEditSubscriber from "./CreateOrEditSubscriber";
 
 // Interface for SubscriberData to match the expected format in CreateOrEditSubscriber
-export interface SubscriberData {
-  name: string;
-  country: string;
-  subscriberId: string;
-  subscriberIps: { ipaddress: string[]; ipType: "ipv4" | "ipv6" }[];
-}
 
 const SubscribersList = () => {
   const theme = useTheme();
@@ -51,7 +50,7 @@ const SubscribersList = () => {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [isEditMode, setIsEditMode] = useState(false);
   const [selectedSubscriber, setSelectedSubscriber] =
-    useState<SubscriberData | null>(null);
+    useState<Subscriber | null>(null);
   const [viewIPsDialogOpen, setViewIPsDialogOpen] = useState(false);
   const [subscriberDetails, setSubscriberDetails] = useState<Subscriber | null>(
     null
@@ -59,28 +58,21 @@ const SubscribersList = () => {
   const [subscriberDetailsDialogOpen, setSubscriberDetailsDialogOpen] =
     useState(false);
   const [selectedSubscriberForIPs, setSelectedSubscriberForIPs] =
-    useState<SubscriberData | null>(null);
+    useState<Subscriber | null>(null);
   // Track selected rows for delete/download functionality
   const [selectedRows, setSelectedRows] = useState<string[]>([]);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
 
   // State to store total count of subscribers from API
   const [totalSubscriberCount, setTotalSubscriberCount] = useState<number>(0);
-
-  const {
-    data: ccsConfig,
-    isLoading: ccsLoading,
-    isError: ccsError,
-    error,
-    refetch: refetchCcs,
-  } = useCcsConfig();
+  const { isCCsConnected } = useZustandStore();
 
   const {
     data: response,
     isLoading,
     error: subscriberError,
     isError,
-  } = useQuery<{ message: string; data: Subscriber[]; length: number }, Error>({
+  } = useQuery({
     queryKey: ["subscribers", searchQuery, page, rowsPerPage],
     queryFn: () => getAllSubscribers(searchQuery, page, rowsPerPage),
     retry: (failureCount, error) => {
@@ -90,12 +82,12 @@ const SubscribersList = () => {
   });
 
   // Extract subscribers data from response
-  const subscribers = response?.data || [];
+  const subscribers = response?.data.subscribers || [];
 
   // Update total count when response changes
   useEffect(() => {
-    if (response?.length !== undefined) {
-      setTotalSubscriberCount(response.length);
+    if (response?.data?.length !== undefined) {
+      setTotalSubscriberCount(response.data.length);
     }
   }, [response]);
 
@@ -113,24 +105,19 @@ const SubscribersList = () => {
   };
 
   // Function to transform Subscriber to SubscriberData format
-  const transformToSubscriberData = (
-    subscriber: Subscriber
-  ): SubscriberData => {
+  const transformToSubscriberData = (subscriber: Subscriber) => {
     return {
       name: subscriber.name,
       country: subscriber.country,
       subscriberId: subscriber.subscriberId,
-      subscriberIps: subscriber.subscriberIps.map((ip) => ({
-        ipType: ip.ipType,
-        ipaddress: ip.ipaddress, // Already an array of strings
-      })),
+      count: subscriber.count,
     };
   };
 
   // Function to handle opening the drawer for editing an existing subscriber
   const handleEditSubscriber = (subscriber: Subscriber) => {
     setIsEditMode(true);
-    setSelectedSubscriber(transformToSubscriberData(subscriber));
+    setSelectedSubscriber(subscriber);
     setIsDrawerOpen(true);
   };
 
@@ -141,7 +128,7 @@ const SubscribersList = () => {
 
   // Function to handle viewing subscriber IPs
   const handleViewSubscriberIPs = (subscriber: Subscriber) => {
-    setSelectedSubscriberForIPs(transformToSubscriberData(subscriber));
+    setSelectedSubscriberForIPs(subscriber);
     setViewIPsDialogOpen(true);
   };
   // Function to handle viewing subscriber activity logs
@@ -158,6 +145,7 @@ const SubscribersList = () => {
   // Function to handle successful submit (create/edit)
   const handleSuccess = () => {
     // Refetch subscribers data
+    handleCloseDrawer();
     queryClient.invalidateQueries({ queryKey: ["subscribers"] });
   };
 
@@ -224,20 +212,12 @@ const SubscribersList = () => {
     await handleDeleteSubscribers();
   };
 
-  // Check if the subscriber can be deleted (has no DPI policy)
-  const canDeleteSubscriber = (subscriberId: string): boolean => {
-    const subscriber = subscribers.find(
-      (sub) => sub.subscriberId === subscriberId
-    );
-    return subscriber ? subscriber.dpiPolicy === null : false;
-  };
-
   // Handle row selection changes
   const handleSelectionChange = (newSelection: string[]) => {
     // Filter out subscribers with dpiPolicy not null
     const filteredSelection = newSelection.filter((id) => {
       const subscriber = subscribers.find((sub) => sub.subscriberId === id);
-      return subscriber && subscriber.dpiPolicy === null;
+      return subscriber;
     });
     setSelectedRows(filteredSelection);
   };
@@ -256,11 +236,18 @@ const SubscribersList = () => {
     //   sortable: false, // Disable sorting
     // },
     {
-      field: "ipv4",
-      headerName: "IPv4",
+      field: "count",
+      headerName: "IP",
       flex: 1,
       sortable: false, // Disable sorting
-      renderCell: (params: { row: Subscriber }) => {
+      renderCell: (
+        params: GridRenderCellParams<
+          Subscriber,
+          any,
+          any,
+          GridTreeNodeWithRender
+        >
+      ) => {
         return (
           <Box
             sx={{
@@ -279,43 +266,7 @@ const SubscribersList = () => {
               }}
               onClick={() => handleViewSubscriberIPs(params.row)}
             >
-              {
-                params.row.subscriberIps.filter((ip) => ip.ipType === "ipv4")
-                  .length
-              }
-            </Typography>
-          </Box>
-        );
-      },
-    },
-    {
-      field: "ipv6",
-      headerName: "IPv6",
-      flex: 1,
-      sortable: false, // Disable sorting
-      renderCell: (params: { row: Subscriber }) => {
-        return (
-          <Box
-            sx={{
-              display: "flex",
-              alignItems: "center",
-              width: "100%",
-              height: "100%",
-            }}
-          >
-            <Typography
-              sx={{
-                fontWeight: 400,
-                color: theme.palette.info.main,
-                textDecoration: "underline",
-                cursor: "pointer",
-              }}
-              onClick={() => handleViewSubscriberIPs(params.row)}
-            >
-              {
-                params.row.subscriberIps.filter((ip) => ip.ipType === "ipv6")
-                  .length
-              }
+              {params.value}
             </Typography>
           </Box>
         );
@@ -326,45 +277,59 @@ const SubscribersList = () => {
       headerName: "Location",
       flex: 1,
       sortable: false, // Disable sorting
-      renderCell: (params: { row: Subscriber }) => params.row.country,
+      renderCell: (
+        params: GridRenderCellParams<
+          Subscriber,
+          any,
+          any,
+          GridTreeNodeWithRender
+        >
+      ) => params.row.country || "-",
     },
-    {
-      field: "activity",
-      headerName: "Activity",
-      flex: 1,
-      sortable: false,
-      renderCell: (params: { row: Subscriber }) => {
-        return (
-          <Box
-            sx={{
-              display: "flex",
-              alignItems: "center",
-              width: "100%",
-              height: "100%",
-              gap: "4px",
-            }}
-          >
-            <Box
-              sx={{
-                backgroundColor: "success.main",
-                borderRadius: "50%",
-                width: "12px",
-                height: "12px",
-              }}
-            />
-            <Link
-              to={`/subscriber-list/activities/${params.row.subscriberId}`}
-              style={{
-                fontWeight: 500,
-                color: theme.palette.info.main,
-              }}
-            >
-              Activity Logs
-            </Link>
-          </Box>
-        );
-      },
-    },
+    // {
+    //   field: "activity",
+    //   headerName: "Activity",
+    //   flex: 1,
+    //   sortable: false,
+    //   renderCell: (
+    //     params: GridRenderCellParams<
+    //       Subscriber,
+    //       any,
+    //       any,
+    //       GridTreeNodeWithRender
+    //     >
+    //   ) => {
+    //     return (
+    //       <Box
+    //         sx={{
+    //           display: "flex",
+    //           alignItems: "center",
+    //           width: "100%",
+    //           height: "100%",
+    //           gap: "4px",
+    //         }}
+    //       >
+    //         <Box
+    //           sx={{
+    //             backgroundColor: "success.main",
+    //             borderRadius: "50%",
+    //             width: "12px",
+    //             height: "12px",
+    //           }}
+    //         />
+    //         <Link
+    //           to={`/subscriber-list/activities/${params.row.subscriberId}`}
+    //           style={{
+    //             fontWeight: 500,
+    //             color: theme.palette.info.main,
+    //           }}
+    //         >
+    //           Activity Logs
+    //         </Link>
+    //       </Box>
+    //     );
+    //   },
+    // },
     {
       field: "actions",
       headerName: "",
@@ -392,7 +357,7 @@ const SubscribersList = () => {
               <IconButton
                 size="small"
                 onClick={() => handleEditSubscriber(params.row)}
-                disabled={!!ccsConfig?.ccsStatus}
+                // disabled={isCCsConnected}
               >
                 <SvgComponent
                   icon="edit"
@@ -502,16 +467,18 @@ const SubscribersList = () => {
               gap: "6px",
             }}
           >
-            <HeaderBtn
-              title="Add Subscriber"
-              icon="add"
-              color={"primary"}
-              handleOnclick={handleAddSubscriber}
-              disabled={!!ccsConfig?.ccsStatus}
-            />
+            {/* {subscribers.length > 0 && ( */}
+              <HeaderBtn
+                title="Add Subscriber"
+                icon="add"
+                color={"primary"}
+                handleOnclick={handleAddSubscriber}
+                // disabled={isCCsConnected}
+              />
+            {/* )} */}
           </Box>
         </Paper>
-        <Stack sx={{ flex: 1, gap: "8px",overflowY:"auto" }}>
+        <Stack sx={{ flex: 1, gap: "8px", overflowY: "auto" }}>
           <Box sx={{ padding: "3px 6px" }}>
             <Paper
               sx={{
@@ -537,7 +504,7 @@ const SubscribersList = () => {
                   }}
                 />
               </Box>
-              <Tooltip
+              {/* <Tooltip
                 title={
                   selectedRows.length === 0
                     ? "Select subscribers to delete"
@@ -550,19 +517,19 @@ const SubscribersList = () => {
                     icon="delete"
                     color={"primary"}
                     disabled={
-                      selectedRows.length === 0 || !!ccsConfig?.ccsStatus
+                      selectedRows.length === 0 || isCCsConnected
                     }
                     handleOnclick={handleOpenDeleteModal}
                   />
                 </span>
-              </Tooltip>
+              </Tooltip> */}
             </Paper>
           </Box>
 
           <Box
             sx={{
               flex: 1,
-              overflowY:"auto"
+              overflowY: "auto",
             }}
           >
             <CommonDataGridTable
@@ -576,8 +543,8 @@ const SubscribersList = () => {
                 rowsPerPage: rowsPerPage,
                 onRowsPerPageChange: handleRowsPerPageChange,
               }}
-              checkboxSelection
-              getRowId={(row) => row.subscriberId}
+              checkboxSelection={false}
+              getRowId={(row) => row?.subscriberId || ""}
               onRowSelectionModelChange={(newSelectionModel) => {
                 handleSelectionChange(newSelectionModel as string[]);
               }}
@@ -594,7 +561,7 @@ const SubscribersList = () => {
                         title="ADD SUBSCRIBER"
                         icon="add"
                         handleOnclick={handleAddSubscriber}
-                        disabled={!!ccsConfig?.ccsStatus}
+                        disabled={true}
                       />
                     }
                   />
@@ -606,13 +573,20 @@ const SubscribersList = () => {
       </Main>
 
       {/* Add/Edit Subscriber Drawer */}
-      <CreateOrEditSubscriber
-        isDrawerOpen={isDrawerOpen}
-        drawerTitle={isEditMode ? "Edit Subscriber" : "Add Subscriber"}
-        changeDrawerStatus={handleCloseDrawer}
-        existingSubscriber={selectedSubscriber}
-        isEditMode={isEditMode}
-        onSuccess={handleSuccess}
+      <AppDrawer
+        drawerOpen={isDrawerOpen}
+        customWidth="400px"
+        handleDrawerClose={handleCloseDrawer}
+        bgWhite
+        title={isEditMode ? "Edit Subscriber" : "Add Subscriber"}
+        content={
+          <CreateOrEditSubscriber
+            isEditMode={isEditMode}
+            onSuccess={handleSuccess}
+            existingSubscriber={selectedSubscriber}
+            handleCloseDrawer={handleCloseDrawer}
+          />
+        }
       />
 
       {/* View Subscriber IPs Drawer */}

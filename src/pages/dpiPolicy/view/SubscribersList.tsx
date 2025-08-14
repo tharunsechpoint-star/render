@@ -64,23 +64,9 @@ import type { DpiPolicySubscriber } from "../dpiPolicyInterfaces";
         flex: 1,
       },
       {
-        field: "ipv4",
-        headerName: "IPv4",
+        field: "count",
+        headerName: "IP",
         flex: 1,
-        renderCell: (params: { row: Subscriber }) => {
-          console.log("paramss", params);
-          return params.row?.subscriberIps?.filter((ip) => ip.ipType === "ipv4")
-            .length || 0;
-        },
-      },
-      {
-        field: "ipv6",
-        headerName: "IPv6",
-        flex: 1,
-        renderCell: (params: { row: Subscriber }) => {
-          return params.row?.subscriberIps?.filter((ip) => ip.ipType === "ipv6")
-            .length || 0;
-        },
       },
     //   {
     //     field: "location",

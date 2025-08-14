@@ -1,4 +1,3 @@
-
 import {
   alpha,
   Box,
@@ -38,8 +37,8 @@ import SearchInputs from "../../components/SearchInputs";
 import CommonDataGridTable from "../../components/CommonDataGridTable";
 import EmptyPage from "../../components/EmptyPage";
 import ConfirmModal from "../../components/ConfirmModal";
-import { useCcsConfig } from "../../hooks/useCcsConfig";
 import { render } from "@testing-library/react";
+import { useZustandStore } from "../../context/zustandStore";
 
 const CustomNoRowsOverlay = (
   handleClick: () => void,
@@ -103,6 +102,7 @@ const PlanPolicyView = () => {
   const [deBounceText, setDebounceText] = useState<string>("");
   const [confirmDialogOpen, setConfirmDialogOpen] = useState<boolean>(false);
   const [apiFailed, setApiFailed] = useState(false);
+  const { isCCsConnected } = useZustandStore();
 
   useEffect(() => {
     if (location.pathname === "/plan-policy/create") {
@@ -116,18 +116,12 @@ const PlanPolicyView = () => {
   };
 
   const {
-    data: ccsConfig,
-    isLoading: ccsLoading,
-    isError: ccsError,
-    error,
-    refetch: refetchCcs,
-  } = useCcsConfig();
-
-  const { data, isLoading, isError, refetch: refetchPolicies } = usePolicies(
-    chunkSize,
-    page,
-    deBounceText
-  );
+    data,
+    isLoading,
+    isError,
+    refetch: refetchPolicies,
+    isSuccess,
+  } = usePolicies(chunkSize, page, deBounceText);
   const planPolicyList: PlanPolicyList[] =
     data?.data.map((item: PlanPolicyList, index: number) => {
       return {
@@ -167,7 +161,8 @@ const PlanPolicyView = () => {
   const handleChangeRowsPerPage = async (
     event: React.ChangeEvent<HTMLInputElement>
   ) => {
-    const rowsPerPage = parseInt(event.target.value, chunkSize);
+    const rowsPerPage = parseInt(event.target.value, 10);
+    console.log(rowsPerPage);
     setChunkSize(rowsPerPage);
     await refetchPolicies();
   };
@@ -452,14 +447,14 @@ const PlanPolicyView = () => {
               >
                 <IconButton
                   sx={{}}
-                  disabled={!!ccsConfig?.ccsStatus}
+                  disabled={isCCsConnected}
                   onClick={() => handleEdit(params.row)}
                 >
                   <SvgComponent icon="edit" style={{ fill: "currentcolor" }} />
                 </IconButton>
                 <IconButton
                   sx={{}}
-                  disabled={!!ccsConfig?.ccsStatus}
+                  disabled={isCCsConnected}
                   onClick={() => handleDelete(params.row)}
                 >
                   <SvgComponent
@@ -500,18 +495,19 @@ const PlanPolicyView = () => {
     mutate(particularPlan?.name || "");
   };
   useEffect(() => {
-    if (apiFailed && !ccsError && !isError) {
+    if (isError) {
+      setApiFailed(true);
+    } else if (apiFailed && isSuccess && !isError) {
       setApiFailed(false); // ✅ Reset state before retrying
     }
-  }, [apiFailed, isError, ccsError]);
+  }, [apiFailed, isError, isSuccess]);
 
   const handleRetry = useCallback(async () => {
     setApiFailed(true); // ✅ Reset state before retrying
     await refetchPolicies();
-    await refetchCcs();
-  }, [ccsError, isError]);
+  }, []);
 
-  return apiFailed || isError || ccsError ? (
+  return apiFailed || isError ? (
     <SomethingWentWrong onRetry={handleRetry} isLoading={isLoading} />
   ) : (
     <Box
@@ -563,7 +559,7 @@ const PlanPolicyView = () => {
               handleOnclick={() => {
                 navigation("/plan-policy/create");
               }}
-              disabled={!!ccsConfig?.ccsStatus}
+              disabled={isCCsConnected}
             />
           )}
         </Paper>
@@ -647,7 +643,7 @@ const PlanPolicyView = () => {
                     noRowsOverlay: () =>
                       CustomNoRowsOverlay(
                         handleOpenCreate,
-                        !!ccsConfig?.ccsStatus,
+                        isCCsConnected,
                         handleSucess
                       ),
                   }}

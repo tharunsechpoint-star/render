@@ -228,6 +228,14 @@ import { ReactComponent as TaskAlt } from "../assets/icons/task_alt.svg";
 import { ReactComponent as Schedule } from "../assets/icons/schedule.svg";
 import { ReactComponent as PlayArrow } from "../assets/icons/play_arrow.svg";
 import { ReactComponent as Stop } from "../assets/icons/stop.svg";
+import { ReactComponent as Monitor } from "../assets/icons/monitor.svg";
+import { ReactComponent as Cached } from "../assets/icons/cached.svg";
+import { ReactComponent as Container } from "../assets/icons/container.svg";
+import { ReactComponent as SignalCellular } from "../assets/icons/signal_cellular.svg";
+import { ReactComponent as Terminal } from "../assets/icons/terminal.svg";
+import { ReactComponent as PenSize } from "../assets/icons/pen_size.svg";
+import { ReactComponent as Pause } from "../assets/icons/pause.svg";
+import { ReactComponent as DescriptionOutline } from "../assets/icons/description_outline.svg";
 
 //Security Icon Imports
 import { ReactComponent as HighRisk } from "../assets/securityIcons/high_risk.svg";
@@ -485,6 +493,14 @@ const icons = {
   pcapGenerator: PcapGenerator,
   playArrow: PlayArrow,
   stop: Stop,
+  monitor: Monitor,
+  cached: Cached,
+  container: Container,
+  signalCellular: SignalCellular,
+  terminal: Terminal,
+  penSize: PenSize,
+  pause: Pause,
+  descriptionOutline: DescriptionOutline,
 };
 
 const SvgComponent: React.FC<IconProps> = ({ icon, className, style }) => {

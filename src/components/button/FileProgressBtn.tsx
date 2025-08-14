@@ -1,345 +1,3 @@
-// import React, { useState, useRef, Fragment } from "react";
-// import {
-//   Box,
-//   Card,
-//   CardContent,
-//   Typography,
-//   LinearProgress,
-//   IconButton,
-//   Modal,
-//   useTheme,
-// } from "@mui/material";
-// import type { ButtonProps } from "@mui/material";
-// import { useMutation } from "@tanstack/react-query";
-// import SvgComponent from "../SvgComponent";
-// import HeaderBtn from "../header/HeaderBtn";
-// import type { IconName } from "../../utils/types";
-// import { useToast } from "../snackBar/SnackBarComponent";
-
-// // Props interface for our reusable component
-// interface FileUploaderProps {
-//   uploadFunction: (
-//     type: string | undefined,
-//     file: File,
-//     onProgress: React.Dispatch<React.SetStateAction<number>>,
-//     onSpeedUpdate: React.Dispatch<React.SetStateAction<string>>,
-//     signal: AbortSignal,
-//     fileName?: string | undefined
-//   ) => Promise<any>;
-//   type?: string;
-//   onSuccess?: (success: boolean, overwritten: boolean) => void;
-//   acceptedFileTypes?: string;
-//   buttonIcon?: IconName;
-//   buttonText?: string;
-//   //   maxFileSizeMB?: number;
-//   buttonProps?: ButtonProps;
-//   fileName?: string | undefined;
-// }
-
-// const FileProgressBtn: React.FC<FileUploaderProps> = ({
-//   uploadFunction,
-//   type,
-//   onSuccess,
-//   acceptedFileTypes = ".txt",
-//   buttonIcon = "add",
-//   buttonText = "Upload File",
-//   //   maxFileSizeMB = 50,
-//   buttonProps,
-//   fileName,
-// }) => {
-//   const theme = useTheme();
-//   const { showToast } = useToast();
-//   const [progress, setProgress] = useState(0);
-//   const [modalOpen, setModalOpen] = useState(false);
-//   const [file, setFile] = useState<File | undefined>(undefined);
-//   const fileInputRef = useRef<HTMLInputElement | null>(null);
-//   const abortController = useRef<AbortController | null>(null);
-//   const [uploadSpeed, setUploadSpeed] = useState<string>("0 Mbps");
-
-//   // Setup the mutation using TanStack React Query
-//   const mutation = useMutation({
-//     mutationFn: async (file: File) => {
-//       abortController.current = new AbortController();
-//       return uploadFunction(
-//         type,
-//         file,
-//         setProgress,
-//         setUploadSpeed,
-//         abortController.current.signal,
-//         fileName
-//       );
-//     },
-//     onSuccess: (data) => {
-//       setProgress(100);
-//       setTimeout(() => {
-//         showToast(
-//           fileName ? "Overwritten successfully" : "Uploaded successfully",
-//           "success"
-//         );
-//         onSuccess && onSuccess(true, fileName ? true : false);
-//         setModalOpen(false);
-//       }, 500);
-//     },
-//     onError: (error: any) => {
-//       console.error("Upload failed:", error);
-//       // Only reset progress if it wasn't an abort
-//       setFile(undefined);
-//       showToast(error.response.data.message, "error");
-//       if ((error as Error).name !== "AbortError") {
-//         setModalOpen(false);
-//         setFile(undefined);
-//         setProgress(0);
-//       }
-//     },
-//   });
-
-//   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-//     const selectedFile = event.target.files?.[0];
-//     if (!selectedFile) return;
-
-//     // // Validate file size if needed
-//     // if (selectedFile.size > maxFileSizeMB * 1024 * 1024) {
-//     //   alert(`File size exceeds the maximum limit of ${maxFileSizeMB}MB`);
-//     //   return;
-//     // }
-//     const fileExtension = selectedFile.name.split(".").pop()?.toLowerCase();
-//     if (fileExtension === "zip") {
-//       showToast(
-//         "ZIP files are not allowed. Please select a valid file.",
-//         "error"
-//       );
-//       event.target.value = ""; // Clear input value
-//       return;
-//     }
-
-//     setFile(selectedFile);
-//     setProgress(0);
-//     setModalOpen(true);
-
-//     // Start the mutation
-//     mutation.mutate(selectedFile);
-//   };
-
-//   const handleUploadClick = () => {
-//     fileInputRef.current?.click();
-//   };
-
-//   const handleCloseModal = () => {
-//     if (progress === 100 && !mutation.isPending) {
-//       setModalOpen(false);
-//     }
-//   };
-
-//   const handleCancelUpload = () => {
-//     if (abortController.current && mutation.isPending) {
-//       abortController.current.abort();
-//       mutation.reset();
-//       setModalOpen(false);
-//     }
-
-//     if (progress === 100) {
-//       // If upload is complete, just close the modal
-//       setModalOpen(false);
-//     } else {
-//       // Reset the upload
-//       setFile(undefined);
-//       setProgress(0);
-//     }
-//   };
-
-//   const getFileExtension = (filename: string): string => {
-//     return filename.split(".").pop() || "";
-//   };
-
-//   const formatFileSize = (bytes: number): string => {
-//     if (bytes < 1024) return `${bytes} B`;
-//     if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-//     return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-//   };
-
-//   return (
-//     <Fragment>
-//       {/* Hidden file input */}
-//       <input
-//         type="file"
-//         ref={fileInputRef}
-//         onChange={handleFileChange}
-//         style={{ display: "none" }}
-//         accept={acceptedFileTypes}
-//       />
-
-//       {/* Upload button */}
-//       <HeaderBtn
-//         title={buttonText}
-//         disabled={mutation.isPending}
-//         icon={buttonIcon}
-//         handleOnclick={handleUploadClick}
-//         buttonProps={{ ...buttonProps }}
-//       />
-
-//       {/* Upload progress modal */}
-//       <Modal
-//         open={modalOpen}
-//         // onClose={handleCloseModal}
-//         onClose={(event, reason) => {
-//           if (reason === "backdropClick") return; // Prevent closing when clicking outside
-//           handleCloseModal(); // Close only when triggered by explicit close action
-//         }}
-//         aria-labelledby="modal-modal-title"
-//         aria-describedby="modal-modal-description"
-//       >
-//         <Box
-//           sx={{
-//             position: "absolute",
-//             top: "50%",
-//             left: "50%",
-//             transform: "translate(-50%, -50%)",
-//             width: 400,
-//             backgroundColor: "#E7EAF0",
-//             padding: "16px",
-//             borderRadius: "16px",
-//           }}
-//         >
-//           <Card
-//             variant="outlined"
-//             sx={{
-//               width: "100%",
-//               backgroundColor: "background.paper",
-//               display: "flex",
-//               alignItems: "center",
-//               gap: 2,
-//               padding: "16px",
-//               borderRadius: "16px",
-//               boxShadow: theme.customShadows.lg,
-//               position: "relative",
-//             }}
-//           >
-//             {file && (
-//               <>
-//                 <CardContent
-//                   sx={{
-//                     flexGrow: 1,
-//                     padding: "0 !important",
-//                     display: "flex",
-//                     alignItems: "flex-start",
-//                     gap: "12px",
-//                   }}
-//                 >
-//                   <Box
-//                     sx={{
-//                       position: "relative",
-//                     }}
-//                   >
-//                     <Typography
-//                       sx={{
-//                         fontSize: "10px",
-//                         fontWeight: "bold",
-//                         color: "#FFF",
-//                         backgroundColor: "#D32F2F",
-//                         padding: "2px 4px",
-//                         borderRadius: "2px",
-//                         position: "absolute",
-//                         bottom: "5px",
-//                         left: "-2px",
-//                         maxWidth: "50px",
-//                         overflowX: "hidden",
-//                         textOverflow: "ellipsis",
-//                         whiteSpace: "pre",
-//                       }}
-//                     >
-//                       .{getFileExtension(file.name)}
-//                     </Typography>
-//                     <SvgComponent icon="page" />
-//                   </Box>
-//                   <Box
-//                     sx={{
-//                       flex: 1,
-//                       display: "flex",
-//                       flexDirection: "column",
-//                     }}
-//                   >
-//                     <Typography variant="body2" fontWeight={600}>
-//                       {file.name}
-//                     </Typography>
-//                     <Typography variant="caption" color="textSecondary">
-//                       {formatFileSize(file.size)}
-//                     </Typography>
-//                     <Box
-//                       sx={{
-//                         display: "flex",
-//                         alignItems: "center",
-//                         gap: 1,
-//                         mt: 1,
-//                       }}
-//                     >
-//                       <LinearProgress
-//                         variant="determinate"
-//                         value={progress}
-//                         sx={{
-//                           flexGrow: 1,
-//                           height: 6,
-//                           borderRadius: 4,
-//                           backgroundColor: "#EAECF0", // ✅ Track background color
-//                           "& .MuiLinearProgress-bar": {
-//                             backgroundColor: "#7F56D9", // ✅ Progress bar color
-//                           },
-//                         }}
-//                       />
-//                       <Typography
-//                         sx={{
-//                           fontSize: "14px",
-//                           fontWeight: 500,
-//                           lineHeight: "20px",
-//                         }}
-//                         variant="caption"
-//                       >
-//                         {progress}%
-//                       </Typography>
-//                     </Box>
-//                     <Typography
-//                       sx={{
-//                         fontWeight: "400",
-//                         fontSize: "12px",
-//                         color: "text.secondary",
-//                       }}
-//                       variant="body2"
-//                     >
-//                       {uploadSpeed}
-//                     </Typography>
-//                   </Box>
-//                 </CardContent>
-
-//                 <IconButton
-//                   onClick={handleCancelUpload}
-//                   size="small"
-//                   sx={{
-//                     position: "absolute",
-//                     top: "0",
-//                     right: "0",
-//                   }}
-//                 >
-//                   {progress < 100 ? (
-//                     <SvgComponent
-//                       icon="delete"
-//                       style={{ fill: "currentcolor" }}
-//                     />
-//                   ) : (
-//                     <SvgComponent
-//                       icon="delete"
-//                       style={{ fill: "currentcolor" }}
-//                     />
-//                   )}
-//                 </IconButton>
-//               </>
-//             )}
-//           </Card>
-//         </Box>
-//       </Modal>
-//     </Fragment>
-//   );
-// };
-
-// export default FileProgressBtn;
 
 import React, { useState, useRef, Fragment, useEffect } from "react";
 import type { ReactElement } from "react";
@@ -383,7 +41,8 @@ interface FileUploaderProps {
     onProgress: React.Dispatch<React.SetStateAction<number[]>>,
     onSpeedUpdate: React.Dispatch<React.SetStateAction<string[]>>,
     signal: AbortSignal,
-    fileName?: string | undefined
+    fileName?: string | undefined,
+    fileType?:string,
   ) => Promise<any>;
   type?: string;
   onSuccess?: (success: boolean, overwritten: boolean) => void;
@@ -414,6 +73,7 @@ const FileProgressBtn: React.FC<FileUploaderProps> = ({
   btnTitleElement,
   handleLocalServer,
 }) => {
+   
   const theme = useTheme();
   const { showToast } = useToast();
   const [progress, setProgress] = useState<number[]>([]);
@@ -426,11 +86,11 @@ const FileProgressBtn: React.FC<FileUploaderProps> = ({
   const [selectedAges, setSelectedAges] = useState<string[]>([]);
   const [anchorEl, setAnchorEl] = React.useState<null | HTMLElement>(null);
   const [policyType, setPolicyType] = React.useState<
-    "Allow" | "Deny" | undefined
+    "allow" | "deny" | undefined
   >();
 
   const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    setPolicyType((event.target as HTMLInputElement).value as "Allow" | "Deny");
+    setPolicyType((event.target as HTMLInputElement).value as "allow" | "deny");
   };
 
   const open = Boolean(anchorEl);
@@ -460,7 +120,8 @@ const FileProgressBtn: React.FC<FileUploaderProps> = ({
         setProgress,
         setUploadSpeeds,
         abortController.current.signal,
-        fileName
+        policyType,
+        fileName,
       );
     },
     onSuccess: (data) => {
@@ -634,7 +295,7 @@ const FileProgressBtn: React.FC<FileUploaderProps> = ({
         <HoveredToolTip title={iconVariant ? "Overwrite" : ""}>
           <HeaderBtn
             title={buttonText}
-            disabled={mutation.isPending || disabled}
+            disabled={mutation.isPending || disabled }
             icon={buttonIcon}
             handleOnclick={(e) => {
               if (btnTitleElement) {
@@ -669,7 +330,7 @@ const FileProgressBtn: React.FC<FileUploaderProps> = ({
           slotProps={{
             paper: {
               sx: {
-                width: "208px",
+                width: "197px",
                 border: "1px solid",
                 borderColor: "primary.main",
                 borderTopWidth: "0px",
@@ -740,7 +401,7 @@ const FileProgressBtn: React.FC<FileUploaderProps> = ({
             },
           },
         }}
-        disabledSave={!policyType || mutation.isPending}
+        disabledSave={fileName?false:(!policyType || mutation.isPending)}
         apiLoading={mutation.isPending}
       >
         <Box
@@ -913,7 +574,7 @@ const FileProgressBtn: React.FC<FileUploaderProps> = ({
                 </Stack> */}
               </Stack>
             ))}
-            <Box>
+          {!fileName&&  <Box>
               <FormControl sx={{
                 display:'flex',
                 flexDirection:'row',
@@ -938,19 +599,19 @@ const FileProgressBtn: React.FC<FileUploaderProps> = ({
                     alignItems:'center',
                   }}
                 >
-                  <FormControlLabel
-                    value="female"
+                {type==="hashed"&&  <FormControlLabel
+                    value="allow"
                     control={<Radio />}
                     label="Allow"
-                  />
+                  />}
                   <FormControlLabel
-                    value="male"
+                    value="deny"
                     control={<Radio />}
                     label="Deny"
                   />
                 </RadioGroup>
               </FormControl>
-            </Box>
+            </Box>}
           </Stack>
           {/* // )} */}
         </Box>

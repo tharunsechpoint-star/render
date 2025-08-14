@@ -25,7 +25,7 @@ import {
   Zoom,
 } from "@mui/material";
 import type { Theme } from "@mui/material";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { partialMatchKey, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   deleteFile,
   downloadFiles,
@@ -81,7 +81,7 @@ import FileProgressBtn from "../../components/button/FileProgressBtn";
 import { useToast } from "../../components/snackBar/SnackBarComponent";
 import { Main } from "../../components/buttons/drawer/InnerDrawer";
 import SomethingWentWrong from "../../components/SomethingWentWrong";
-import { useCcsConfig, useLocalServerFile } from "../../hooks/useCcsConfig";
+import { useLocalServerFile } from "../../hooks/useCcsConfig";
 import CommonModal from "../../components/modal/CommonModal";
 import CustomFormControlLabel from "../../components/CustomFormControlLabel";
 import DotComponent from "../../components/DotComponent";
@@ -90,6 +90,8 @@ import { CheckCircleOutline } from "@mui/icons-material";
 import { act } from "@testing-library/react";
 import LocalServerFilesModal from "../../components/modal/LocalServerFilesModal";
 import ByPassComponent from "./ByPassComponent";
+import { CcsStatusEnum } from "../settings/settingsInterface";
+import { useZustandStore } from "../../context/zustandStore";
 
 const CustomNoRowsOverlay = (
   category: string | undefined,
@@ -123,6 +125,7 @@ const CustomNoRowsOverlay = (
         buttonComponent={
           <FileProgressBtn
             uploadFunction={multiUploadNonClassifiedFiles}
+
             type={category}
             onSuccess={onSuccess}
             acceptedFileTypes=".txt,*"
@@ -146,6 +149,7 @@ const CustomNoRowsOverlay = (
                 />
               </Box>
             }
+
           />
         }
       />
@@ -184,6 +188,7 @@ const UrlFileUpload = () => {
   const [selectedFile, setSelectedFile] = useState<string | undefined>(
     undefined
   );
+
   const [selectedSinglefile, setSelectedSingleFile] = useState<
     string | undefined
   >(undefined);
@@ -191,7 +196,6 @@ const UrlFileUpload = () => {
     Record<string, CategoryFile[]>
   >({
     hashed: [],
- 
     url: [],
     ipv4: [],
     ipv6: [],
@@ -200,7 +204,7 @@ const UrlFileUpload = () => {
     Record<string, CategoryFile[]>
   >({
     hashed: [],
- 
+
     url: [],
     ipv4: [],
     ipv6: [],
@@ -210,7 +214,7 @@ const UrlFileUpload = () => {
     Record<string, CategoryFile[]>
   >({
     hashed: [],
-  
+
     url: [],
     ipv4: [],
     ipv6: [],
@@ -229,19 +233,12 @@ const UrlFileUpload = () => {
     string | null
   >(null);
   const [redirectUriInput, setRedirectUriInput] = useState<string>("");
+  const {isCCsConnected} = useZustandStore();
 
   const handleConfirmRedirectUri = (id: string) => {
     // Update the row in state or call an API to save it
     setEditingRedirectUriId(null);
   };
-
-  const {
-    data: ccsConfig,
-    isLoading: ccsLoading,
-    isError: ccsError,
-    error,
-    refetch: refetchCcs,
-  } = useCcsConfig();
 
   const getsearchText = () => {
     if (activeTab.value === 0) {
@@ -311,7 +308,7 @@ const UrlFileUpload = () => {
       numberOfFile: hashed_File?.numberOfFile || 0,
       updatedAt: hashed_File?.updatedAt || "",
     },
-  
+
     {
       id: 3,
       category: "url",
@@ -430,10 +427,10 @@ const UrlFileUpload = () => {
   }, [categoryFiles, activeTab]);
 
   useEffect(() => {
-    if (apiFailed && !filesError && !categoriesError && !ccsError) {
+    if (apiFailed && !filesError && !categoriesError) {
       setApiFailed(false);
     }
-  }, [apiFailed, filesError, categoriesError, ccsError]);
+  }, [apiFailed, filesError, categoriesError]);
 
   const {
     data: fileHistory = [],
@@ -474,14 +471,14 @@ const UrlFileUpload = () => {
       }
       setSelectedFiles({
         hashed: [],
-   
+
         url: [],
         ipv4: [],
         ipv6: [],
       });
       setSelectedHistoryFiles({
         hashed: [],
-    
+
         url: [],
         ipv4: [],
         ipv6: [],
@@ -613,20 +610,11 @@ const UrlFileUpload = () => {
     setSelectedFilesApplied((prev) => {
       return {
         ...prev,
-        [category]: [], // always reset applied files when toggling
+        [category]: [],  
       };
     });
   };
 
-  const handleSelectAllHistory = (category: string) => {
-    setSelectedHistoryFiles((prev) => {
-      const isAllSelected = prev[category]?.length === categoryFiles.length;
-      return {
-        ...prev,
-        [category]: isAllSelected ? [] : categoryFiles, // Select all or clear selection
-      };
-    });
-  };
 
   const handleRowCheck = (file: CategoryFile, category: string) => {
     setSelectedFiles((prev) => {
@@ -814,6 +802,63 @@ const UrlFileUpload = () => {
           </Centered>
         ),
       },
+       {
+        field: "fileType",
+        headerName: "Category",
+        minWidth: 150,
+        renderCell: (params) => (
+          <Centered>
+            <Typography sx={{ fontSize: "14px", height: "fit-content",textTransform:'capitalize' }}>
+          {params.value}
+            </Typography>
+          </Centered>
+        ),
+      },
+      {
+        field: "redirect_uri",
+        headerName: "Redirect URI",
+        minWidth: 200,
+        flex: 1,
+        renderCell: (params) => {
+          const isEditing = editingRedirectUriId === params.row.id;
+          return (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                submitRedirect(params);
+              }}
+            >
+              <TextField
+                size="small"
+                fullWidth
+                variant="outlined"
+                disabled={isUpdating}
+                value={
+                  isEditing ? redirectUriInput : params.row.redirectUri || ""
+                }
+                onChange={(e) => {
+                  setRedirectUriInput(e.target.value);
+                  setEditingRedirectUriId(params.row.id);
+                  if (e.target.value === "") {
+                    setEditingRedirectUriId(null);
+                  }
+                }}
+                onBlur={() => {
+                  if (redirectUriInput.trim() === "") {
+                    setEditingRedirectUriId(null);
+                  }
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+                    e.stopPropagation();
+                  }
+                }}
+                sx={{ mt: "4px" }}
+              />
+            </form>
+          );
+        },
+      },
       {
         field: "status",
         headerName: "File Status",
@@ -828,8 +873,8 @@ const UrlFileUpload = () => {
                 isInProgress
                   ? theme.palette.info.light
                   : isDeleting
-                  ? theme.palette.error.light
-                  : undefined
+                    ? theme.palette.error.light
+                    : undefined
               }
             >
               <Typography
@@ -841,16 +886,16 @@ const UrlFileUpload = () => {
                   color: isInProgress
                     ? theme.palette.info.main
                     : isDeleting
-                    ? theme.palette.error.light
-                    : "text.primary",
+                      ? theme.palette.error.light
+                      : "text.primary",
                   textAlign: "center",
                 }}
               >
                 {isInProgress
                   ? "In Progress"
                   : isDeleting
-                  ? "Deleting..."
-                  : params.value}
+                    ? "Deleting..."
+                    : params.value}
               </Typography>
             </Centered>
           );
@@ -870,6 +915,8 @@ const UrlFileUpload = () => {
         flex: 1,
         minWidth: 120,
         renderCell: (params) => {
+          const isInProgress = params.row.status === "inprogress";
+
           return (
             <Centered
               sx={{
@@ -918,47 +965,48 @@ const UrlFileUpload = () => {
                   )
                 ) : null}
                 {/* </Centered> */}
-                <FileProgressBtn
-                  uploadFunction={multiUploadNonClassifiedFiles}
-                  type={activeTab.name} // Your category value goes here
-                  onSuccess={handleOnUploadSuccess}
-                  acceptedFileTypes=".txt,*"
-                  buttonText="Overwrite"
-                  buttonIcon="upload"
-                  iconVariant={true}
-                  buttonProps={{
-                    variant: "outlined",
-                    sx: {
-                      padding: "0px",
-                      minWidth: "26px",
-                      minHeight: "26px",
-                      borderRadius:'4px',
-                      "& .icon": { width: "20px", height: "20px" },
-                    },
-                  }}
-                  fileName={params.row.name}
-                  disabled={!!ccsConfig?.ccsStatus}
-                />
-
-                {/* <HeaderBtn
-                  title="Overwrite"
-                  icon="upload"
-                  buttonProps={{ variant: "outlined" }}
-                /> */}
-                <IconButton
-                  sx={{
-                    padding: "6px",
-                    margin: "0",
-                    color: params.row.isAttached ? "#2196F3" : "text.secondary",
-                  }}
-                  // disabled={params.row.isAttached}
-                  onClick={() => handleViewProfiles(params.row)}
-                >
-                  <SvgComponent
-                    icon={"attachFiles"}
-                    style={{ fill: "currentcolor" }}
+                {!isInProgress && (
+                  <FileProgressBtn
+                    uploadFunction={multiUploadNonClassifiedFiles}
+                    type={activeTab.name}
+                    onSuccess={handleOnUploadSuccess}
+                    acceptedFileTypes=".txt,*"
+                    buttonText="Overwrite"
+                    buttonIcon="upload"
+                    iconVariant={true}
+                    buttonProps={{
+                      variant: "outlined",
+                      sx: {
+                        padding: "0px",
+                        minWidth: "26px",
+                        minHeight: "26px",
+                        borderRadius: "4px",
+                        "& .icon": { width: "20px", height: "20px" },
+                      },
+                    }}
+                    fileName={params.row.name}
+                    disabled={isCCsConnected}
                   />
-                </IconButton>
+                )}
+
+                {
+                  <IconButton
+                    sx={{
+                      padding: "6px",
+                      margin: "0",
+                      color: params.row.isAttached
+                        ? "#2196F3"
+                        : "text.secondary",
+                    }}
+                    // disabled={params.row.isAttached}
+                    onClick={() => handleViewProfiles(params.row)}
+                  >
+                    <SvgComponent
+                      icon={"attachFiles"}
+                      style={{ fill: "currentcolor" }}
+                    />
+                  </IconButton>
+                }
               </Box>
             </Centered>
           );
@@ -966,344 +1014,19 @@ const UrlFileUpload = () => {
       },
     ];
 
-    // ✅ Conditionally add redirect_uri column
-    if (["hashed_deny", "url"].includes(activeTab.name)) {
-      columns.splice(4, 0, {
-        field: "redirect_uri",
-        headerName: "Redirect URI",
-        minWidth: 200,
-        flex: 1,
-        renderCell: (params) => {
-          const isEditing = editingRedirectUriId === params.row.id;
-          return (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                submitRedirect(params);
-              }}
-            >
-              <TextField
-                size="small"
-                fullWidth
-                variant="outlined"
-                disabled={isUpdating}
-                value={
-                  isEditing ? redirectUriInput : params.row.redirectUri || ""
-                }
-                onChange={(e) => {
-                  setRedirectUriInput(e.target.value);
-                  setEditingRedirectUriId(params.row.id);
-                  if (e.target.value === "") {
-                    setEditingRedirectUriId(null);
-                  }
-                }}
-                onBlur={() => {
-                  if (redirectUriInput.trim() === "") {
-                    setEditingRedirectUriId(null);
-                  }
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-                    e.stopPropagation();
-                  }
-                }}
-                sx={{ mt: "4px" }}
-              />
-            </form>
-          );
-        },
-      });
-    }
+
+
 
     // ✅ Add actions column
 
     return columns;
   };
 
-  useEffect(()=>{
+  useEffect(() => {
     console.log("editingRedirectUriId", editingRedirectUriId);
-  },[editingRedirectUriId])
+  }, [editingRedirectUriId])
 
-  // const hashedDenyColumns = (showUnderLine: boolean): GridColDef[] => [
-  //   {
-  //     field: "checkbox",
-  //     headerName: "checkbox",
-  //     // minWidth: 50,
-  //     headerAlign: "center",
-  //     align: "center",
-  //     sortable: false,
-  //     hideSortIcons: true,
-  //     disableColumnMenu: true,
-  //     maxWidth: 50,
-  //     renderHeader: (params) => (
-  //       <Checkbox
-  //         sx={{
-  //           padding: "0px",
-  //           margin: 0,
-  //         }}
-  //         indeterminate={isIndeterminate}
-  //         checked={isAllSelected}
-  //         onChange={() => handleSelectAll(activeTab.name)}
-  //       />
-  //     ),
-  //     renderCell(params) {
-  //       // const disable = params.row.uriGroup.length > 0;
-  //       // const tooltipText = disable ? `Belongs to a URL Group` : " ";
-  //       return (
-  //         // <Tooltip title={tooltipText} arrow>
-  //         <span>
-  //           <Checkbox
-  //             sx={{
-  //               padding: "0px",
-  //               margin: 0,
-  //             }}
-  //             disabled={
-  //               params.row.status === "inprogress" ||
-  //               params.row.status === "deleting" ||
-  //               params.row.status === "deleted"
-  //             }
-  //             // disabled={params.row.isAttached}
-  //             checked={selectedFiles[activeTab.name]?.some(
-  //               (file) => file.id === params.row.id
-  //             )}
-  //             onChange={() => handleRowCheck(params.row, activeTab.name)}
-  //           />
-  //         </span>
-  //         // </Tooltip>
-  //       );
-  //     },
-  //   },
-  //   {
-  //     field: "name",
-  //     headerName: "File Name",
-  //     minWidth: 200,
-  //     flex: 1,
-  //     renderCell: (params) => (
-  //       <Centered>
-  //         <Typography
-  //           sx={{
-  //             color: theme.palette.primary.main,
-  //             textDecoration: showUnderLine ? "underline" : "none",
-  //             height: "fit-content",
-  //             cursor: showUnderLine ? "pointer" : "default",
-  //           }}
-  //           onClick={() => handleOpenDrawer(params.row)}
-  //         >
-  //           {params.value}
-  //         </Typography>
-  //       </Centered>
-  //     ),
-  //   },
-  //   {
-  //     field: "size",
-  //     headerName: "File Size",
-  //     minWidth: 150,
-  //     renderCell: (params) => {
-  //       const value = byteToUnitConverterGraph(Number(params.value));
-  //       return (
-  //         <Centered>
-  //           <Typography
-  //             sx={{
-  //               fontSize: "14px",
-  //               height: "fit-content",
-  //             }}
-  //           >
-  //             {value}
-  //           </Typography>
-  //         </Centered>
-  //       );
-  //     },
-  //   },
-  //   {
-  //     field: "count",
-  //     headerName: "File Count",
-  //     minWidth: 120,
-  //     renderCell: (params) => (
-  //       <Centered>
-  //         <Typography
-  //           sx={{
-  //             height: "fit-content",
-  //           }}
-  //         >
-  //           {params.value}
-  //         </Typography>
-  //       </Centered>
-  //     ),
-  //   },
-  //   {
-  //     field: "redirect_uri",
-  //     headerName: "Redirect URI",
-  //     minWidth: 200,
-  //     flex: 1,
-  //     renderCell: (params) => {
-  //       const isEditing = editingRedirectUriId === params.row.id;
-  //       return (
-  //         <TextField
-  //           size="small"
-  //           fullWidth
-  //           variant="outlined"
-  //           value={isEditing ? redirectUriInput : params.row.redirect_uri || ""}
-  //           onChange={(e) => {
-  //             setRedirectUriInput(e.target.value);
-  //             setEditingRedirectUriId(params.row.id);
-  //             if(e.target.value==""){
-  //               setEditingRedirectUriId(null)
-  //             }
-  //           }}
-  //           sx={{mt:"4px"}}
-  //           onBlur={() => {
-  //             if (params.row.redirect_uri === redirectUriInput) {
-  //               setEditingRedirectUriId(null);
-  //             }
-  //           }}
-  //         />
-  //       );
-  //     },
-  //   },
-
-  //   {
-  //     field: "status",
-  //     headerName: "File Status",
-  //     headerAlign: "center",
-  //     minWidth: 120,
-  //     renderCell: (params) => {
-  //       const isInProgress = params.value === "inprogress";
-  //       const isDeleting = params.value === "deleting";
-  //       return (
-  //         <Centered
-  //           specialColor={
-  //             isInProgress
-  //               ? theme.palette.info.light
-  //               : isDeleting
-  //               ? theme.palette.error.light
-  //               : undefined
-  //           }
-  //         >
-  //           <Typography
-  //             sx={{
-  //               width: "100%",
-  //               height: "fit-content",
-  //               textTransform: "capitalize",
-  //               fontWeight: 400,
-  //               color: isInProgress
-  //                 ? theme.palette.info.main
-  //                 : isDeleting
-  //                 ? theme.palette.error.light
-  //                 : "text.primary",
-  //               textAlign: "center",
-  //             }}
-  //           >
-  //             {isInProgress
-  //               ? "In Progress"
-  //               : isDeleting
-  //               ? "Deleting..."
-  //               : params.value}
-  //           </Typography>
-  //         </Centered>
-  //       );
-  //     },
-  //   },
-  //   {
-  //     field: "updatedAt",
-  //     headerName: "Updated At",
-  //     flex: 1,
-  //     minWidth: 200,
-  //     renderCell: (params) => renderTime(params.value as string),
-  //   },
-  //   {
-  //     field: "action",
-  //     headerName: "",
-  //     flex: 1,
-  //     minWidth: 120,
-  //     renderCell: (params) => {
-  //       return (
-  //         <Centered
-  //           sx={{
-  //             justifyContent: "center",
-  //           }}
-  //         >
-  //           <Box
-  //             sx={{
-  //               width: "100%",
-  //               display: "flex",
-  //               alignItems: "center",
-  //               gap: "8px",
-  //               justifyContent: "space-evenly",
-  //             }}
-  //           >
-  //              {/* <Centered> */}
-  //       {editingRedirectUriId&&editingRedirectUriId===params.row.id ? (
-  //         <IconButton
-  //           color="success"
-  //           size="medium"
-  //           onClick={async () => {
-  //             if (!redirectUriInput || redirectUriInput === params.row.redirect_uri) {
-  //               setEditingRedirectUriId(null);
-  //               return;
-  //             }
-
-  //             try {
-  //               await updateRedirectUri(params.row.name, redirectUriInput); // 👈 Call API
-  //               showToast("Redirect URI updated successfully", "success");
-  //               setEditingRedirectUriId(null);
-  //               await refetchFiles(); // optional
-  //             } catch (err) {
-  //               console.error(err);
-  //               showToast("Failed to update Redirect URI", "error");
-  //             }
-  //           }}
-  //         >
-  //           <CheckCircleOutline />
-  //         </IconButton>
-  //       ) : null}
-  //     {/* </Centered> */}
-  //             <FileProgressBtn
-  //               uploadFunction={multiUploadNonClassifiedFiles}
-  //               type={activeTab.name} // Your category value goes here
-  //               onSuccess={handleOnUploadSuccess}
-  //               acceptedFileTypes=".txt,*"
-  //               buttonText="Overwrite"
-  //               buttonIcon="upload"
-  //               iconVariant={true}
-  //               buttonProps={{
-  //                 variant: "outlined",
-  //                 sx: {
-  //                   padding: "0px",
-  //                   minWidth: "26px",
-  //                   minHeight: "26px",
-  //                   "& .icon": { width: "20px", height: "20px" },
-  //                 },
-  //               }}
-  //               fileName={params.row.name}
-  //               disabled={!!ccsConfig?.ccsStatus}
-  //             />
-
-  //             {/* <HeaderBtn
-  //               title="Overwrite"
-  //               icon="upload"
-  //               buttonProps={{ variant: "outlined" }}
-  //             /> */}
-  //             <IconButton
-  //               sx={{
-  //                 padding: "6px",
-  //                 margin: "0",
-  //                 color: params.row.isAttached ? "#2196F3" : "text.secondary",
-  //               }}
-  //               // disabled={params.row.isAttached}
-  //               onClick={() => handleViewProfiles(params.row)}
-  //             >
-  //               <SvgComponent
-  //                 icon={"attachFiles"}
-  //                 style={{ fill: "currentcolor" }}
-  //               />
-  //             </IconButton>
-  //           </Box>
-  //         </Centered>
-  //       );
-  //     },
-  //   },
-  // ];
-
+     
   const handleDownloadFiles = () => {
     // console.log("selectedFiles", selectedFiles);
     // console.log("selectedFilesHistory", selectedHistoryFiles);
@@ -1423,14 +1146,13 @@ const UrlFileUpload = () => {
     setApiFailed(true);
     await refetch();
     await refetchFiles();
-    await refetchCcs();
-  }, [filesError, categoriesError, ccsError]);
+  }, [filesError, categoriesError]);
 
   useEffect(() => {
-    if (apiFailed && !filesError && !categoriesError && !ccsError) {
+    if (apiFailed && !filesError && !categoriesError) {
       setApiFailed(false);
     }
-  }, [apiFailed, filesError, categoriesError, ccsError]);
+  }, [apiFailed, filesError, categoriesError]);
 
   const {
     data: localServerFiles,
@@ -1487,7 +1209,7 @@ const UrlFileUpload = () => {
     setRedirectUriInput("");
   }, [activeTab]);
 
-  return apiFailed || filesError || categoriesError || ccsError ? (
+  return apiFailed || filesError || categoriesError ? (
     <SomethingWentWrong
       onRetry={handleReftech}
       isLoading={loadingFiles || loadingCategories}
@@ -1673,7 +1395,6 @@ const UrlFileUpload = () => {
                           >
                             {item.category === "hashed"
                               ? "Hashed"
-                        
                               : item.category === "url"
                               ? "URL"
                               : item.category === "ipv4"
@@ -1718,7 +1439,7 @@ const UrlFileUpload = () => {
                           display: "flex",
                           alignItems: "center",
                           justifyContent: "space-between",
-                          gap:'4px',
+                          gap: "4px",
                         }}
                       >
                         <Typography
@@ -1728,7 +1449,7 @@ const UrlFileUpload = () => {
                             fontWeight: 500,
                             maxWidth: "172px",
                             overflow: "hidden",
-                            textWrap:'nowrap',
+                            textWrap: "nowrap",
                           }}
                         >
                           Last Uploaded File
@@ -1745,7 +1466,7 @@ const UrlFileUpload = () => {
                               overflow: "hidden",
                               textOverflow: "ellipsis",
                               whiteSpace: "pre",
-                              maxWidth:'130px',
+                              maxWidth: "130px",
                             }}
                           >
                             {item.fileName}
@@ -1882,7 +1603,7 @@ const UrlFileUpload = () => {
                 color={"error"}
                 handleOnclick={handleOpenConfirmFile}
                 disabled={
-                  ccsConfig?.ccsStatus ||
+                  isCCsConnected ||
                   selectedFiles[activeTab.name].length === 0 ||
                   selectedFilesApplied[activeTab.name].length > 0
                 }
@@ -1935,7 +1656,7 @@ const UrlFileUpload = () => {
                   onSuccess={handleOnUploadSuccess}
                   acceptedFileTypes=".txt,*"
                   buttonIcon="upload"
-                  disabled={!!ccsConfig?.ccsStatus}
+                  disabled={isCCsConnected}
                   handleLocalServer={handleLocalServer}
                   btnTitleElement={
                     <Box
@@ -1975,7 +1696,7 @@ const UrlFileUpload = () => {
                 noRowsOverlay: () =>
                   CustomNoRowsOverlay(
                     activeTab.name,
-                    !!ccsConfig?.ccsStatus,
+                    isCCsConnected,
                     handleLocalServer,
                     handleOnUploadSuccess
                   ),
@@ -1991,127 +1712,6 @@ const UrlFileUpload = () => {
               }}
             />
           </Box>
-          {/* // )} */}
-          {/* {defaultCategories[activeTab.value].category === "hashed_deny" && (
-            <Box
-              sx={{
-                flex: 1,
-              }}
-            >
-              <CommonDataGridTable<CategoryFile>
-                columns={hashedDenyColumns(true)}
-                rows={categoryFiles}
-                loading={loadingFiles}
-                slots={{
-                  noRowsOverlay: () =>
-                    CustomNoRowsOverlay(
-                      activeTab.name,
-                      !!ccsConfig?.ccsStatus,
-                      handleOnUploadSuccess
-                    ),
-                }}
-                rowHeight={50}
-                shadowHover={true}
-                tablePaginationProps={{
-                  count: totalCount,
-                  page: HDenyPage,
-                  onPageChange: handleHDenyPageChange,
-                  rowsPerPage: HDenyRowsPerpage,
-                  onRowsPerPageChange: handleChangeHDenyRowsPerPage,
-                }}
-              />
-            </Box>
-          )}
-          {defaultCategories[activeTab.value].category === "url_deny" && (
-            <Box
-              sx={{
-                flex: 1,
-              }}
-            >
-              <CommonDataGridTable<CategoryFile>
-                columns={hashedDenyColumns(true)}
-                rows={categoryFiles}
-                loading={loadingFiles}
-                slots={{
-                  noRowsOverlay: () =>
-                    CustomNoRowsOverlay(
-                      activeTab.name,
-                      !!ccsConfig?.ccsStatus,
-                      handleOnUploadSuccess
-                    ),
-                }}
-                rowHeight={50}
-                shadowHover={true}
-                tablePaginationProps={{
-                  count: totalCount,
-                  page: HDenyPage,
-                  onPageChange: handleHDenyPageChange,
-                  rowsPerPage: HDenyRowsPerpage,
-                  onRowsPerPageChange: handleChangeHDenyRowsPerPage,
-                }}
-              />
-            </Box>
-          )}
-          {defaultCategories[activeTab.value].category === "ipv4_deny" && (
-            <Box
-              sx={{
-                flex: 1,
-              }}
-            >
-              <CommonDataGridTable<CategoryFile>
-                columns={hashedDenyColumns(true)}
-                rows={categoryFiles}
-                loading={loadingFiles}
-                slots={{
-                  noRowsOverlay: () =>
-                    CustomNoRowsOverlay(
-                      activeTab.name,
-                      !!ccsConfig?.ccsStatus,
-                      handleOnUploadSuccess
-                    ),
-                }}
-                rowHeight={50}
-                shadowHover={true}
-                tablePaginationProps={{
-                  count: totalCount,
-                  page: HDenyPage,
-                  onPageChange: handleHDenyPageChange,
-                  rowsPerPage: HDenyRowsPerpage,
-                  onRowsPerPageChange: handleChangeHDenyRowsPerPage,
-                }}
-              />
-            </Box>
-          )}
-          {defaultCategories[activeTab.value].category === "ipv6_deny" && (
-            <Box
-              sx={{
-                flex: 1,
-              }}
-            >
-              <CommonDataGridTable<CategoryFile>
-                columns={hashedDenyColumns(true)}
-                rows={categoryFiles}
-                loading={loadingFiles}
-                slots={{
-                  noRowsOverlay: () =>
-                    CustomNoRowsOverlay(
-                      activeTab.name,
-                      !!ccsConfig?.ccsStatus,
-                      handleOnUploadSuccess
-                    ),
-                }}
-                rowHeight={50}
-                shadowHover={true}
-                tablePaginationProps={{
-                  count: totalCount,
-                  page: HDenyPage,
-                  onPageChange: handleHDenyPageChange,
-                  rowsPerPage: HDenyRowsPerpage,
-                  onRowsPerPageChange: handleChangeHDenyRowsPerPage,
-                }}
-              />
-            </Box>
-          )} */}
         </Stack>
       </Main>
       <AppDrawer

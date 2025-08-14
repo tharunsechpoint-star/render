@@ -90,14 +90,15 @@ export type SubMenu =
   | "Alerts"
   | "Logs"
   | "Networks"
-  | "settings";
+  | "settings"
+  | "Monitor";
 
 export interface HeaderBtnProp {
   title: string;
   disabled?: boolean;
   icon?: IconName;
   bgcolor?: any;
-  color?: any;
+  color?: ButtonProps["color"];
   // handleOnclick?: () => void;
   btnType?: "button" | "submit" | "reset";
   handleOnclick?: (e: React.MouseEvent<HTMLButtonElement, MouseEvent>) => void;
@@ -514,7 +515,15 @@ export type IconName =
   | "schedule"
   | "pcapGenerator"
   | "playArrow"
-  | "stop";
+  | "stop"
+  | "monitor"
+  | "cached"
+  | "container"
+  | "signalCellular"
+  | "terminal"
+  | "penSize"
+  | "pause"
+  | "descriptionOutline";
 
 export interface DeviceGroupCardProps {
   deviceGroupName: string;

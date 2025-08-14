@@ -1,4 +1,10 @@
-import React, { useState, useMemo, useCallback } from "react";
+import React, {
+  useState,
+  useMemo,
+  useCallback,
+  Fragment,
+  useEffect,
+} from "react";
 import {
   alpha,
   Box,
@@ -35,13 +41,15 @@ import {
   deleteAppGroupPolicies,
   getAllAppGroupPolicies,
   saveAppGroupPolicies,
-  selectedAllowAppGroupFiles,
-  selectedDenyAppGroupFiles,
 } from "./appGroupPoliciesService";
 import CommonModal from "../../components/modal/CommonModal";
 import CustomFormControlLabel from "../../components/CustomFormControlLabel";
 import SearchInputs from "../../components/SearchInputs";
 import ConfirmModal from "../../components/ConfirmModal";
+import { debouncedState } from "../../common/helper/helper";
+import { useInView } from "react-intersection-observer";
+import SomethingWentWrong from "../../components/SomethingWentWrong";
+import { useZustandStore } from "../../context/zustandStore";
 
 // Types
 interface PolicyRow {
@@ -54,6 +62,9 @@ interface PolicyRow {
 interface ReusableTableProps {
   columns: GridColDef[];
   rows: any[];
+  hasNextPage: boolean;
+  fetchNextPage: () => void;
+  fetchingNextPage: boolean;
   sx?: any;
 }
 
@@ -64,12 +75,29 @@ interface PolicyPanelProps {
   rows: any[];
   btnTitle: string;
   onAddClick: () => void;
+  fetchingNextPage: boolean;
+  hasNextPage: boolean;
+  fetchNextPage: () => void;
+  isCcsConnected: boolean;
 }
 
 // Reusable Table Component that mimics DataGrid behavior
-const ReusableTable: React.FC<ReusableTableProps> = ({ columns, rows, sx }) => {
+const ReusableTable: React.FC<ReusableTableProps> = ({
+  columns,
+  rows,
+  sx,
+  hasNextPage,
+  fetchNextPage,
+  fetchingNextPage,
+}) => {
   const theme = useTheme();
+  const { ref, inView } = useInView();
 
+  useEffect(() => {
+    if (inView && hasNextPage) {
+      fetchNextPage();
+    }
+  }, [inView]);
   return (
     <Stack
       gap="4px"
@@ -142,7 +170,13 @@ const ReusableTable: React.FC<ReusableTableProps> = ({ columns, rows, sx }) => {
           >
             {rows.map((row, index) => {
               return (
-                <Collapse key={index} in={true} timeout={500}>
+                <Collapse
+                  key={index}
+                  in={true}
+                  timeout={500}
+                  component={Box}
+                  sx={{ width: "100%" }}
+                >
                   <Paper
                     sx={{
                       display: "flex",
@@ -151,7 +185,7 @@ const ReusableTable: React.FC<ReusableTableProps> = ({ columns, rows, sx }) => {
                       boxShadow: theme.customShadows.md,
                       padding: "8px 12px",
                       transition: "all 250ms ease",
-                      // zIndex: 0,
+                      width: "100%",
                       "&:hover": {
                         transform: "scale(1.009)",
                         zIndex: 1,
@@ -219,6 +253,19 @@ const ReusableTable: React.FC<ReusableTableProps> = ({ columns, rows, sx }) => {
                 </Collapse>
               );
             })}
+            <Box ref={ref} sx={{ display: "none" }} />
+            {fetchingNextPage && (
+              <Box
+                sx={{
+                  display: "flex",
+                  justifyContent: "center",
+                  width: "100%",
+                  py: 2,
+                }}
+              >
+                <CircularProgress size={22} />
+              </Box>
+            )}
           </TransitionGroup>
         ) : (
           <Virtuoso
@@ -301,6 +348,25 @@ const ReusableTable: React.FC<ReusableTableProps> = ({ columns, rows, sx }) => {
                 </Paper>
               </Collapse>
             )}
+            endReached={
+              hasNextPage && !fetchNextPage ? fetchNextPage : undefined
+            }
+            components={{
+              Footer: () =>
+                fetchingNextPage ? (
+                  <Box
+                    sx={{
+                      height: 50,
+                      width: "100%",
+                      display: "flex",
+                      justifyContent: "center",
+                      alignItems: "center",
+                    }}
+                  >
+                    <CircularProgress size={22} />
+                  </Box>
+                ) : null,
+            }}
           />
         )}
       </Stack>
@@ -316,6 +382,10 @@ const PolicyPanel: React.FC<PolicyPanelProps> = ({
   rows,
   btnTitle,
   onAddClick,
+  fetchingNextPage,
+  hasNextPage,
+  fetchNextPage,
+  isCcsConnected,
 }) => {
   const theme = useTheme();
 
@@ -366,7 +436,7 @@ const PolicyPanel: React.FC<PolicyPanelProps> = ({
             </Typography>
           </Stack>
         </Stack>
-        {rows.length > 0 && (
+        {rows.length > 0 && !isCcsConnected && (
           <Box>
             <HeaderBtn title={btnTitle} icon="add" handleOnclick={onAddClick} />
           </Box>
@@ -385,18 +455,25 @@ const PolicyPanel: React.FC<PolicyPanelProps> = ({
         }}
       >
         {rows.length > 0 ? (
-          <ReusableTable columns={columns} rows={rows} />
+          <ReusableTable
+            columns={columns}
+            rows={rows}
+            hasNextPage={hasNextPage}
+            fetchNextPage={fetchNextPage}
+            fetchingNextPage={fetchingNextPage}
+          />
         ) : (
           <EmptyPage
             title="No files selected"
             subTitle={
               title.includes("Allow")
-                ? "Select uploaded URL, IPv4, or IPv6 files to assign them for whitelisting"
-                : "Select uploaded URL, IPv4, or IPv6 files to assign them for blacklisting"
+                ? "Select created app group assign them for app group policies"
+                : "Select created app group assign them for app group policies"
             }
             btnText={
               title.includes("Allow") ? "Add Allow List" : "Add Deny List"
             }
+            disabled={isCcsConnected}
             onClickHandle={onAddClick}
           />
         )}
@@ -409,42 +486,24 @@ const PolicyPanel: React.FC<PolicyPanelProps> = ({
 const AppGroupPolicies: React.FC = () => {
   const theme = useTheme();
   const { showToast } = useToast();
-  const [allowListRows, setAllowListRows] = useState<PolicyRow[]>([
-    { id: 1, name: "google.txt", applicationCount: 10, action: "Remove" },
-    { id: 2, name: "facebook.txt", applicationCount: 20, action: "Remove" },
-    { id: 3, name: "youtube.txt", applicationCount: 30, action: "Remove" },
-  ]);
-
-  const [denyListRows, setDenyListRows] = useState<PolicyRow[]>([
-    { id: 1, name: "StarLink.txt", applicationCount: 40, action: "Remove" },
-    { id: 2, name: "Razor.txt", applicationCount: 50, action: "Remove" },
-    { id: 3, name: "Twitter.txt", applicationCount: 60, action: "Remove" },
-  ]);
-
   const [openSelectFileModal, setOpenSelectFileModal] = useState<{
     open: boolean;
-    allowedDeny: "allowed" | "deny" | null;
+    allowedDeny: "allow" | "deny" | null;
     selectAll: boolean;
   }>({ open: false, allowedDeny: null, selectAll: false });
-
-  const [allGroups, setAllGroups] = useState<AppGroupResponse[]>([
-    { id: 1, name: "Super Cars", applicationCount: "10" },
-    { id: 2, name: "Super Bats", applicationCount: "20" },
-    { id: 3, name: "Super Dogs", applicationCount: "30" },
-    { id: 4, name: "Super Cats", applicationCount: "40" },
-    { id: 5, name: "Super Birds", applicationCount: "50" },
-    { id: 6, name: "Super Fish", applicationCount: "60" },
-  ]);
-
   const [selectedGroups, setSelectedGroups] = useState<AppGroupResponse[]>([]);
   const [searchAllGroups, setSearchAllGroups] = useState<string>("");
-  const [appGroupsLoading, setAppGroupsLoading] = useState<boolean>(false);
+  const [debouncedSearchAllGroups, setDebouncedSearchAllGroups] = useState<
+    string
+  >("");
   const [openConfirmModal, setOpenConfirmModal] = useState<{
     open: boolean;
-    allowedDeny: "allowed" | "deny" | null;
+    allowedDeny: "allow" | "deny" | null;
     deleteItemName: string;
     id: number;
   }>({ open: false, allowedDeny: null, deleteItemName: "", id: 0 });
+  const [apiFailed,setApiFailed] = useState(false);
+  const {isCCsConnected} = useZustandStore();
 
   const chunkSize = 20;
 
@@ -452,7 +511,7 @@ const AppGroupPolicies: React.FC = () => {
     (id: number, deleteItemName: string) => {
       setOpenConfirmModal({
         open: true,
-        allowedDeny: "allowed",
+        allowedDeny: "allow",
         deleteItemName: deleteItemName,
         id: id,
       });
@@ -474,7 +533,10 @@ const AppGroupPolicies: React.FC = () => {
 
   // Define columns with renderCell similar to DataGrid
   const createColumns = useCallback(
-    (onRemove: (id: number, deleteItemName: string) => void): GridColDef[] => [
+    (
+      onRemove: (id: number, deleteItemName: string) => void,
+      isDeleting: boolean
+    ): GridColDef[] => [
       {
         field: "name",
         flex: 1,
@@ -492,81 +554,56 @@ const AppGroupPolicies: React.FC = () => {
         flex: 1,
         sortable: false,
         renderCell: (params: GridRenderCellParams) => (
-          <Button
+          <HeaderBtn
             color="error"
-            size="small"
-            onClick={() => onRemove(params.row.id, params.row.name)}
-          >
-            {params.value}
-          </Button>
+            handleOnclick={() => onRemove(params.row.id, params.row.name)}
+            title="Remove"
+            disabled={isDeleting || isCCsConnected}
+            apiLoading={isDeleting}
+            buttonProps={{
+              size: "small",
+              variant: "text",
+            }}
+          />
         ),
       },
     ],
     []
   );
 
-  const allowlistColumns = useMemo(
-    () => createColumns(handleRemoveFromAllowlist),
-    [createColumns, handleRemoveFromAllowlist]
-  );
-
-  const denylistColumns = useMemo(
-    () => createColumns(handleRemoveFromDenylist),
-    [createColumns, handleRemoveFromDenylist]
-  );
-
-  const handleAddToAllowlist = useCallback(() => {
-    console.log("Add to whitelist");
-    setAllowListRows((prev) => [
-      ...prev,
-      {
-        id: prev.length + 1,
-        name: "Apple",
-        applicationCount: 10,
-        action: "Remove",
-      },
-    ]);
-    setOpenSelectFileModal({
-      open: true,
-      allowedDeny: "allowed",
-      selectAll: false,
-    });
-  }, []);
-
-  const handleAddToDenylist = useCallback(() => {
-    console.log("Add to blacklist");
-    setDenyListRows((prev) => [
-      ...prev,
-      {
-        id: prev.length + 1,
-        name: "Apple",
-        applicationCount: 10,
-        action: "Remove",
-      },
-    ]);
-    setOpenSelectFileModal({
-      open: true,
-      allowedDeny: "deny",
-      selectAll: false,
-    });
-  }, []);
-
   const {
     mutate: deleteAppGroup,
     isPending: deleteAppGroupPending,
   } = useMutation({
     mutationKey: ["deleteAppGroup"],
-    mutationFn: (payload: SaveAppGroupPayload) =>
+    mutationFn: (payload: { appGroupIds: number[] }) =>
       deleteAppGroupPolicies(payload),
     onError: (error: any) => {
       console.log(error);
       const err = error.response.data.message;
       showToast(err || "Something went wrong", "error");
     },
-    onSuccess: (data) => {
-      console.log(data);
+    onSuccess: async (data) => {
+      console.log(openConfirmModal);
+      showToast(data.message || "Policies deleted successfully", "success");
+      if (openConfirmModal.allowedDeny === "allow") {
+        await refetchAllowList();
+      } else {
+        await refetchDenyList();
+      }
+      handleModalClose();
     },
   });
+
+  const allowlistColumns = useMemo(
+    () => createColumns(handleRemoveFromAllowlist, deleteAppGroupPending),
+    [createColumns, handleRemoveFromAllowlist]
+  );
+
+  const denylistColumns = useMemo(
+    () => createColumns(handleRemoveFromDenylist, deleteAppGroupPending),
+    [createColumns, handleRemoveFromDenylist]
+  );
 
   const handleCloseSelectFileModal = () => {
     setOpenSelectFileModal({
@@ -576,25 +613,6 @@ const AppGroupPolicies: React.FC = () => {
     });
     setSelectedGroups([]);
   };
-
-  const isChecked =
-    (selectedGroups.length > 0 &&
-      selectedGroups.length === allGroups?.length) ||
-    false;
-  const isLocalServerIndeterminate =
-    (selectedGroups.length > 0 &&
-      allGroups &&
-      selectedGroups.length < allGroups.length) ||
-    false;
-
-  const filteredAllGroups = useMemo(() => {
-    if (allGroups) {
-      return allGroups.filter((files) =>
-        files.name.toLowerCase().includes(searchAllGroups.toLowerCase())
-      );
-    }
-    return [];
-  }, [allGroups, searchAllGroups]);
 
   const handleSelectAllServerFiles = () => {
     if (selectedGroups.length === allGroups?.length) {
@@ -638,16 +656,23 @@ const AppGroupPolicies: React.FC = () => {
       const err = error.response.data.message;
       showToast(err || "Something went wrong", "error");
     },
-    onSuccess: (data) => {
-      console.log(data);
+    onSuccess: async (data) => {
+      console.log(openSelectFileModal);
+      showToast(data.message || "Policies saved successfully", "success");
+      if (openSelectFileModal.allowedDeny === "allow") {
+        await refetchAllowList();
+      } else {
+        await refetchDenyList();
+      }
+      handleCloseSelectFileModal();
     },
   });
 
   const saveFilesHandler = () => {
     const payload = {
-      allowedDeny: openSelectFileModal.allowedDeny || "allowed",
-      appGroupIds: selectedGroups.map((file) => file.id),
-      selectAll: openSelectFileModal.selectAll,
+      type: openSelectFileModal.allowedDeny || "allow",
+      appGroupIds: isChecked ? [] : selectedGroups.map((file) => file.id),
+      selectAll: isChecked,
     };
     saveFiles(payload);
   };
@@ -658,56 +683,95 @@ const AppGroupPolicies: React.FC = () => {
     fetchNextPage: fetchNextAllAppGroupsPage,
     hasNextPage: hasNextAllAppGroupsPage,
     isFetchingNextPage: isFetchingNextAllAppGroupsPage,
+    refetch: refetchAllAppGroups,
   } = useInfiniteQuery({
-    queryKey: ["allAppGroups"],
+    queryKey: ["allAppGroups", debouncedSearchAllGroups],
+    queryFn: ({ pageParam = 1 }) =>
+      getAllAppGroupPolicies({
+        chunkSize,
+        page: pageParam,
+        searchQuery: debouncedSearchAllGroups,
+      }),
+    getNextPageParam: (lastPage, allPages) => {
+      const totalPages = lastPage.totalPages;
+      return totalPages > allPages.length ? allPages.length + 1 : undefined;
+    },
+    initialPageParam: 1,
+  });
+  const allGroups = allAppGroups?.pages?.flatMap((page) => page.data) || [];
+
+  const isChecked =
+    (selectedGroups.length > 0 &&
+      selectedGroups.length === allGroups?.length) ||
+    false;
+  const isLocalServerIndeterminate =
+    (selectedGroups.length > 0 &&
+      allGroups &&
+      selectedGroups.length < allGroups.length) ||
+    false;
+
+  const {
+    data: allowList,
+    isLoading: allowListLoading,
+    fetchNextPage: fetchNextAllowPage,
+    hasNextPage: allowListHasNextPage,
+    isFetchingNextPage: allowListIsFetchingNextPage,
+    refetch: refetchAllowList,
+    isError: allowListError,
+    isSuccess: allowListSuccess,
+  } = useInfiniteQuery({
+    queryKey: ["allowAppGroupList"],
     queryFn: ({ pageParam = 1 }) =>
       getAllAppGroupPolicies({
         chunkSize,
         page: pageParam,
         searchQuery: "",
+        type: "allow",
       }),
     getNextPageParam: (lastPage, allPages) => {
       const totalPages = lastPage.totalPages;
       return totalPages > allPages.length ? allPages.length + 1 : undefined;
     },
     initialPageParam: 1,
-    retry: false,
   });
-  const {
-    data: allowList,
-    isLoading: allowListLoading,
-    fetchNextPage: fetchNextAllowPage,
-    hasNextPage: hasNextAllowPage,
-    isFetchingNextPage: isFetchingNextAllowPage,
-  } = useInfiniteQuery({
-    queryKey: ["allowAppGroupList"],
-    queryFn: ({ pageParam = 1 }) =>
-      selectedAllowAppGroupFiles({
-        chunkSize,
-        page: pageParam,
-        searchQuery: "",
-      }),
-    getNextPageParam: (lastPage, allPages) => {
-      const totalPages = lastPage.totalPages;
-      return totalPages > allPages.length ? allPages.length + 1 : undefined;
-    },
-    initialPageParam: 1,
-    retry: false,
-  });
+
+  const allowListRows = allowList?.pages?.flatMap((page) => page.data) || [];
+
+  const handleAddToAllowlist = useCallback(() => {
+    refetchAllAppGroups();
+    setOpenSelectFileModal({
+      open: true,
+      allowedDeny: "allow",
+      selectAll: false,
+    });
+  }, []);
+
+  const handleAddToDenylist = useCallback(() => {
+    refetchAllAppGroups();
+    setOpenSelectFileModal({
+      open: true,
+      allowedDeny: "deny",
+      selectAll: false,
+    });
+  }, []);
 
   const {
     data: denyList,
     isLoading: denyListLoading,
     fetchNextPage: fetchNextDenyPage,
-    hasNextPage: hasNextDenyPage,
-    isFetchingNextPage: isFetchingNextDenyPage,
+    hasNextPage: denyListHasNextPage,
+    isFetchingNextPage: denyListIsFetchingNextPage,
+    refetch: refetchDenyList,
+    isError: denyListError,
+    isSuccess: denyListSuccess,
   } = useInfiniteQuery({
     queryKey: ["denyAppGroupList"],
     queryFn: ({ pageParam = 1 }) =>
-      selectedDenyAppGroupFiles({
+      getAllAppGroupPolicies({
         chunkSize,
         page: pageParam,
         searchQuery: "",
+        type: "deny",
       }),
     getNextPageParam: (lastPage, allPages) => {
       const totalPages = lastPage.totalPages;
@@ -717,32 +781,14 @@ const AppGroupPolicies: React.FC = () => {
     retry: false,
   });
 
+  const denyListRows = denyList?.pages?.flatMap((page) => page.data) || [];
+
   const handleOperation = () => {
-    if (openConfirmModal.allowedDeny === "allowed") {
-      setAllowListRows((prev) =>
-        prev.filter((row) => row.id !== openConfirmModal.id)
-      );
-      deleteAppGroup({
-        appGroupIds: [openConfirmModal.id],
-        allowedDeny: "allowed",
-        selectAll: false,
-      });
+    if (openConfirmModal.allowedDeny === "allow") {
+      deleteAppGroup({ appGroupIds: [openConfirmModal.id] });
     } else {
-      setDenyListRows((prev) =>
-        prev.filter((row) => row.id !== openConfirmModal.id)
-      );
-      deleteAppGroup({
-        appGroupIds: [openConfirmModal.id],
-        allowedDeny: "deny",
-        selectAll: false,
-      });
+      deleteAppGroup({ appGroupIds: [openConfirmModal.id] });
     }
-    setOpenConfirmModal({
-      open: false,
-      allowedDeny: null,
-      deleteItemName: "",
-      id: 0,
-    });
   };
 
   const handleModalClose = () => {
@@ -754,7 +800,25 @@ const AppGroupPolicies: React.FC = () => {
     });
   };
 
-  return (
+  const handleRetryAppSummary = useCallback(async () => {
+    setApiFailed(true); // ✅ Reset state before retrying
+    await refetchAllAppGroups();
+    await refetchAllowList();
+    await refetchDenyList()
+  }, []);
+
+  useEffect(() => {
+    if ((allowListSuccess && !allowListError) && (denyListSuccess && !denyListError)) {
+      setApiFailed(false);
+    }
+  }, [allowListError, denyListError, allowListSuccess, denyListSuccess]);
+
+  return apiFailed || allowListError || denyListError ? (
+    <SomethingWentWrong
+      onRetry={handleRetryAppSummary}
+      isLoading={allowListLoading || denyListLoading}
+    />
+  ) : (
     <Main
       open={true}
       sx={{
@@ -821,6 +885,10 @@ const AppGroupPolicies: React.FC = () => {
             rows={allowListRows}
             btnTitle="Add to Allow List"
             onAddClick={handleAddToAllowlist}
+            fetchingNextPage={allowListIsFetchingNextPage}
+            hasNextPage={allowListHasNextPage}
+            fetchNextPage={fetchNextAllowPage}
+            isCcsConnected={isCCsConnected}
           />
         </Stack>
 
@@ -832,6 +900,10 @@ const AppGroupPolicies: React.FC = () => {
             rows={denyListRows}
             btnTitle="Add to Deny List"
             onAddClick={handleAddToDenylist}
+            fetchingNextPage={denyListIsFetchingNextPage}
+            hasNextPage={denyListHasNextPage}
+            fetchNextPage={fetchNextDenyPage}
+            isCcsConnected={isCCsConnected}
           />
         </Stack>
       </Box>
@@ -869,7 +941,7 @@ const AppGroupPolicies: React.FC = () => {
               Select App Groups for{" "}
               {openSelectFileModal.allowedDeny === "deny"
                 ? "Deny List"
-                : openSelectFileModal.allowedDeny === "allowed"
+                : openSelectFileModal.allowedDeny === "allow"
                 ? "Allow List"
                 : ""}
             </Typography>
@@ -932,7 +1004,11 @@ const AppGroupPolicies: React.FC = () => {
                 >
                   <SearchInputs
                     value={searchAllGroups}
-                    handleSearch={(e) => setSearchAllGroups(e.target.value)}
+                    handleSearch={(e) => {
+                      const value = e.target.value;
+                      setSearchAllGroups(value);
+                      debouncedState(value, setDebouncedSearchAllGroups);
+                    }}
                     placeholder="Search app groups"
                     colorBlue
                     onClear={() => setSearchAllGroups("")}
@@ -951,7 +1027,7 @@ const AppGroupPolicies: React.FC = () => {
                   },
                 }}
               >
-                {appGroupsLoading ? (
+                {allAppGroupsLoading ? (
                   <Box
                     sx={{
                       width: "100%",
@@ -962,13 +1038,24 @@ const AppGroupPolicies: React.FC = () => {
                   >
                     <CircularProgress />
                   </Box>
+                ) : allGroups?.length === 0 && !allAppGroupsLoading ? (
+                  <Box
+                    sx={{
+                      width: "100%",
+                      height: "100%",
+                      display: "grid",
+                      placeItems: "center",
+                    }}
+                  >
+                    <Typography>No App Groups</Typography>
+                  </Box>
                 ) : (
                   <Virtuoso
                     style={{
                       height: "100%",
                       scrollbarWidth: "none",
                     }}
-                    data={filteredAllGroups}
+                    data={allGroups}
                     itemContent={(index, appGroup) => {
                       const isSelected = !!selectedGroups.find(
                         (x) => x.name === appGroup.name
@@ -1037,35 +1124,30 @@ const AppGroupPolicies: React.FC = () => {
                     }}
                     endReached={() => {
                       console.log("reached last");
+                      if (
+                        hasNextAllAppGroupsPage &&
+                        !isFetchingNextAllAppGroupsPage
+                      ) {
+                        fetchNextAllAppGroupsPage();
+                      }
                     }}
                     components={{
-                      Footer: () => (
-                        <Box
-                          sx={{
-                            height: 50,
-                            width: "100%",
-                            display: "flex",
-                            justifyContent: "center",
-                            alignItems: "center",
-                          }}
-                        >
-                          <CircularProgress size={22} />
-                        </Box>
-                      ),
+                      Footer: () =>
+                        allowListIsFetchingNextPage ? (
+                          <Box
+                            sx={{
+                              height: 50,
+                              width: "100%",
+                              display: "flex",
+                              justifyContent: "center",
+                              alignItems: "center",
+                            }}
+                          >
+                            <CircularProgress size={22} />
+                          </Box>
+                        ) : null,
                     }}
                   />
-                )}
-                {filteredAllGroups?.length === 0 && !appGroupsLoading && (
-                  <Box
-                    sx={{
-                      width: "100%",
-                      height: "100%",
-                      display: "grid",
-                      placeItems: "center",
-                    }}
-                  >
-                    <Typography>No App Groups</Typography>
-                  </Box>
                 )}
               </List>
             </Stack>

@@ -239,11 +239,11 @@ const CreateOrEditProfile = ({
       isEdit?: boolean;
     }) => createProfile(payload, isEdit),
     onSuccess: (response: any) => {
-      showToast(response.message, "success");
+      showToast(response.message || "Profile created successfully", "success");
       onSuccess && onSuccess(true);
     },
     onError: (err: any) => {
-      showToast(err.response.data.message, "error");
+      showToast(err.response.data.message || "Something went wrong", "error");
     },
   });
 

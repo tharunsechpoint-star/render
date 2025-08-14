@@ -1,1 +1,9 @@
-@import url('../public/fonts/fonts.css')
+@import url('../public/fonts/fonts.css');
+
+*{
+    scrollbar-width: none;
+}
+.js-focus-visible :focus:not([data-focus-visible-added]) {
+  outline: none;
+  box-shadow: none;
+}

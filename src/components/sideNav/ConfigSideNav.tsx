@@ -37,14 +37,14 @@ const ConfigSideNav = ({ open, setOpen }: ConfigSideNavProps) => {
       setExpanded("panel1");
     } else if (
       path.includes("url-policies") ||
-      path.includes("app-group-access-policies") ||
+      path.includes("app-group-policies") ||
       path.includes("app-group-rate-limiting")
     ) {
       setExpanded("panel2");
     } else if (
       path === "/subscriber-list" ||
       path === "/subscriber-profile" ||
-      path === "/subscriber-rate-plan" ||
+      path === "/subscriber-rate-limit" ||
       path === "/subscriber-app-group" ||
       path === "/subscriber-app-group-rate-limit"
     ) {
@@ -80,21 +80,21 @@ const ConfigSideNav = ({ open, setOpen }: ConfigSideNavProps) => {
     { path: "/plan-policy", title: "Plan Policy" },
     { path: "/profiles", title: "Profiles" },
     { path: "/dns-safe-search", title: "DNS Safe Search" },
-    { path: "/banner", title: "Banner" },
+    // { path: "/banner", title: "Banner" },
     { path: "/http-redirect", title: "HTTP Redirect" },
-    { path: "/http-enrichment", title: "HTTP Enrichment" },
+    // { path: "/http-enrichment", title: "HTTP Enrichment" },
   ];
 
   const configGlobalPolicies: ConfigGlobalObjectItem[] = [
     { path: "/url-policies", title: "URL Policies" },
-    { path: "/app-group-access-policies", title: "App Group Access Policies" },
+    { path: "/app-group-policies", title: "App Group Policies" },
     { path: "/app-group-rate-limiting", title: "App Group Rate Limiting" },
     // { path: "/url-blocking", title: "URL/IP Blocking" },
   ];
   const configSubscriberPolicies: ConfigGlobalObjectItem[] = [
     { path: "/subscriber-list", title: "Subscriber List" },
     { path: "/subscriber-profile", title: "Subscriber Profile" },
-    { path: "/subscriber-rate-plan", title: "Subscriber Rate Plan" },
+    { path: "/subscriber-rate-limit", title: "Subscriber Rate Limit" },
     { path: "/subscriber-app-group", title: "Subscriber App Group" },
     {
       path: "/subscriber-app-group-rate-limit",
