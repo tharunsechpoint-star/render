@@ -24,7 +24,7 @@ export const checkSubscriberExists = async (
 
 // Create new subscriber
 export const createSubscriber = async (
-  payload: SubscriberCreatePayload
+  payload: SubscriberCreatePayload[]
 ): Promise<SubscriberResponse> => {
   const url = subscriberPath + "/bulk-create-update";
   const method = HttpMethod.POST;

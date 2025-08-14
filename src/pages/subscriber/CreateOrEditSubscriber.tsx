@@ -13,7 +13,7 @@ import {
 } from "@mui/material";
 import { useTheme } from "@mui/material";
 import { alpha, styled } from "@mui/material/styles";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import HeaderBtn from "../../components/header/HeaderBtn";
 import { countriesOptions } from "../../utils/countries";
 import type { Subscriber } from "./subscriberInterfaces";
@@ -75,28 +75,27 @@ const CreateOrEditSubscriber = ({
 
   const { data: subscriberDetails } = useQuery({
     queryKey: ["getSubscriberDetails", existingSubscriber?.id],
-    queryFn: () =>
-      getSubscriberDetails(Number(existingSubscriber?.id)),
-    select:(data)=>data.data,
+    queryFn: () => getSubscriberDetails(Number(existingSubscriber?.id)),
+    select: (data) => data.data,
     enabled: !!existingSubscriber?.id,
-    retry:false
+    retry: false,
   });
 
-  useEffect(()=>{
-    if(subscriberDetails){
-     setSubscriberId(subscriberDetails.subscriberId)
-     setAddIps(subscriberDetails.ips)
-     setOriginalIps(subscriberDetails.ips)
-     setDownloadPercentage(subscriberDetails.downloadPercentage.toString())
-     setUploadPercentage(subscriberDetails.uploadPercentage.toString())
-     const matchingCountry = countriesOptions.find(
+  useEffect(() => {
+    if (subscriberDetails) {
+      setSubscriberId(subscriberDetails.subscriberId);
+      setAddIps(subscriberDetails.ips);
+      setOriginalIps(subscriberDetails.ips);
+      setDownloadPercentage(subscriberDetails.downloadPercentage.toString());
+      setUploadPercentage(subscriberDetails.uploadPercentage.toString());
+      const matchingCountry = countriesOptions.find(
         (option) => option.viewValue === existingSubscriber?.country
       );
-      if(matchingCountry){
-        setCountry(matchingCountry)
+      if (matchingCountry) {
+        setCountry(matchingCountry);
       }
     }
-  },[subscriberDetails])
+  }, [subscriberDetails]);
 
   const handleIdChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { value } = e.target;
@@ -107,15 +106,21 @@ const CreateOrEditSubscriber = ({
     queryKey: ["checkSubscriberExists", debounceId],
     queryFn: () => checkSubscriberExists(debounceId),
     enabled: !!debounceId,
+    retry: false,
   });
-  const isSubscriberExists = data?.data?.isExists || false;
+  const isSubscriberExists = useMemo(
+    () => data?.data?.isExists || false,
+    [data]
+  );
 
   // Optimized IP validation using regex
   const validateIP = useCallback((ip: string) => {
     const trimmedIP = ip.trim();
 
     // IPv4 validation
-    const ipv4Regex = new RegExp(Pattern.ipv4WithSubnetRegex);
+    // const ipv4Regex = new RegExp(Pattern.ipv4WithSubnetRegex);
+    const ipv4Regex =
+      /^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)(?:\/(3[0-2]|[1-2]?[0-9]))?$/;
 
     // IPv6 validation (simplified but comprehensive)
     const ipv6Regex =
@@ -227,7 +232,7 @@ const CreateOrEditSubscriber = ({
     const removedIps = originalIps.filter((ip) => !addIps.includes(ip));
     formData.removeIps = removedIps;
     console.log("Form Data:", formData);
-    mutate(formData);
+    mutate([formData]);
     // Add your save logic here
   }, [subscriberId, addIps, downloadPercentage, uploadPercentage, country]);
 

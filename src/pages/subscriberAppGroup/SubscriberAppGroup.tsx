@@ -51,10 +51,12 @@ import type {
 } from "./subscriberAppGroupInterface";
 import type { AxiosError } from "axios";
 import { useZustandStore } from "../../context/zustandStore";
+import { useNavigate } from "react-router-dom";
 
 const SubscriberAppGroup: React.FC = () => {
   const queryClient = useQueryClient();
   const theme = useTheme();
+  const navigate = useNavigate();
   const { showToast } = useToast();
 
   // State for subscriber edit modal
@@ -324,6 +326,10 @@ const SubscriberAppGroup: React.FC = () => {
         subTitle={"Start creating AppGroups by attaching files."}
         // btnText="create"
         // onClickHandle={openCreate}
+        onClickHandle={() => {
+          showToast("Create AppGroups to Attach Subscribers", "info", 3000);
+          navigate("/app-group/create");
+        }}
         disabled={isCCsConnected}
       />
     </Fragment>

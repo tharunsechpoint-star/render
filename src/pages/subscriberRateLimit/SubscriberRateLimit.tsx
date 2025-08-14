@@ -314,6 +314,10 @@ const SubscriberRateLimit: React.FC = () => {
         subTitle={"Start creating Rate Plans by selecting different limits."}
         // btnText="create"
         // onClickHandle={openCreate}
+        onClickHandle={() => {
+          showToast("Create Plan Policy to Attach Subscribers", "info", 3000);
+          navigate("/plan-policy/create");
+        }}
         disabled={isCCsConnected}
       />
     </Fragment>

@@ -105,9 +105,7 @@ const SubscribersList = () => {
   };
 
   // Function to transform Subscriber to SubscriberData format
-  const transformToSubscriberData = (
-    subscriber: Subscriber
-  ) => {
+  const transformToSubscriberData = (subscriber: Subscriber) => {
     return {
       name: subscriber.name,
       country: subscriber.country,
@@ -239,7 +237,7 @@ const SubscribersList = () => {
     // },
     {
       field: "count",
-      headerName: "Ips",
+      headerName: "IP",
       flex: 1,
       sortable: false, // Disable sorting
       renderCell: (
@@ -288,50 +286,50 @@ const SubscribersList = () => {
         >
       ) => params.row.country || "-",
     },
-    {
-      field: "activity",
-      headerName: "Activity",
-      flex: 1,
-      sortable: false,
-      renderCell: (
-        params: GridRenderCellParams<
-          Subscriber,
-          any,
-          any,
-          GridTreeNodeWithRender
-        >
-      ) => {
-        return (
-          <Box
-            sx={{
-              display: "flex",
-              alignItems: "center",
-              width: "100%",
-              height: "100%",
-              gap: "4px",
-            }}
-          >
-            <Box
-              sx={{
-                backgroundColor: "success.main",
-                borderRadius: "50%",
-                width: "12px",
-                height: "12px",
-              }}
-            />
-            <Link
-              to={`/subscriber-list/activities/${params.row.subscriberId}`}
-              style={{
-                fontWeight: 500,
-                color: theme.palette.info.main,
-              }}
-            >
-              Activity Logs
-            </Link>
-          </Box>
-        );
-      },
-    },
+    // {
+    //   field: "activity",
+    //   headerName: "Activity",
+    //   flex: 1,
+    //   sortable: false,
+    //   renderCell: (
+    //     params: GridRenderCellParams<
+    //       Subscriber,
+    //       any,
+    //       any,
+    //       GridTreeNodeWithRender
+    //     >
+    //   ) => {
+    //     return (
+    //       <Box
+    //         sx={{
+    //           display: "flex",
+    //           alignItems: "center",
+    //           width: "100%",
+    //           height: "100%",
+    //           gap: "4px",
+    //         }}
+    //       >
+    //         <Box
+    //           sx={{
+    //             backgroundColor: "success.main",
+    //             borderRadius: "50%",
+    //             width: "12px",
+    //             height: "12px",
+    //           }}
+    //         />
+    //         <Link
+    //           to={`/subscriber-list/activities/${params.row.subscriberId}`}
+    //           style={{
+    //             fontWeight: 500,
+    //             color: theme.palette.info.main,
+    //           }}
+    //         >
+    //           Activity Logs
+    //         </Link>
+    //       </Box>
+    //     );
+    //   },
+    // },
     {
       field: "actions",
       headerName: "",
@@ -359,7 +357,7 @@ const SubscribersList = () => {
               <IconButton
                 size="small"
                 onClick={() => handleEditSubscriber(params.row)}
-                disabled={isCCsConnected}
+                // disabled={isCCsConnected}
               >
                 <SvgComponent
                   icon="edit"
@@ -469,13 +467,15 @@ const SubscribersList = () => {
               gap: "6px",
             }}
           >
-            <HeaderBtn
-              title="Add Subscriber"
-              icon="add"
-              color={"primary"}
-              handleOnclick={handleAddSubscriber}
-              disabled={isCCsConnected}
-            />
+            {/* {subscribers.length > 0 && ( */}
+              <HeaderBtn
+                title="Add Subscriber"
+                icon="add"
+                color={"primary"}
+                handleOnclick={handleAddSubscriber}
+                // disabled={isCCsConnected}
+              />
+            {/* )} */}
           </Box>
         </Paper>
         <Stack sx={{ flex: 1, gap: "8px", overflowY: "auto" }}>

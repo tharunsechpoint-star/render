@@ -168,7 +168,7 @@ const SubscriberProfile: React.FC = () => {
         setEditModalOpen(false);
       } catch (error: any) {
         const errorMessage = error.response?.data?.message;
-        showToast(errorMessage, "error", 3000);
+        showToast(errorMessage || "Something went wrong", "error", 3000);
       } finally {
         setIsSaving(false);
       }
@@ -206,7 +206,7 @@ const SubscriberProfile: React.FC = () => {
   useEffect(() => {
     if (isProfilesError) {
       const errorMessage = error?.response?.data?.message || "";
-      showToast(errorMessage, "error", 3000);
+      showToast(errorMessage || "Something went wrong", "error", 3000);
     }
   }, [isProfilesError, error, showToast]);
 
