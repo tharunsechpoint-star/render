@@ -66,72 +66,73 @@ const [selectedAuditModule, setSelectedAuditModule] = useState<AuditModule | "">
   };
 
  
-  const fetchLogs = async () => {
-    try {
-      let response: any;
+  const fetchLogs = async (showLoading = true) => {
+  try {
+    if (showLoading) setLoading(true);
 
-      if (tab === "auditlogs") {
-        response = await getAuditLogs({
-          search,
-          module: selectedAuditModule || undefined, // optional: you can bind a module filter later
-          startDate: formatToUTC(startDate),
-          endDate: formatToUTC(endDate),
-          page,
-          limit,
-        });
-      } else {
-        response = await getLogs({
-          search,
-          service: tab,
-          startDate: formatToUTC(startDate),
-          endDate: formatToUTC(endDate),
-          page,
-          limit,
-        });
-      }
+    let response: any;
 
-      console.log("Response Logs:", response);
-
-      let logs = (tab === "sshlogs" || tab === "auditlogs") ? response?.result : response.result?.logs || [];
-
-      if (tab === "config_AUDIT") {
-        logs = logs.map((log: any) => {
-          const match = log.log.match(
-            /User:\s*(.*?)\s*IP:\s*(.*?)\s*\((.*?)\)\s*(.*)/
-          );
-          return {
-            ...log,
-            user: match ? match[1] : "Unknown",
-            ip: match ? match[2].replace("ACTION:", '') : "Unknown",
-            action: match ? `${match[3]} ${match[4]}`.trim() : "Unknown",
-          };
-        });
-      }
-
-      setLogs(logs);
-      const total = (tab === "sshlogs"||tab === "auditlogs") ? response?.total : response?.result?.total || 0;
-      setTotalPages(Math.ceil(total / limit));
-
-    } catch (error) {
-      console.error("Error fetching logs:", error);
-    } finally {
-      setLoading(false);
+    if (tab === "auditlogs") {
+      response = await getAuditLogs({
+        search,
+        module: selectedAuditModule || undefined,
+        startDate: formatToUTC(startDate),
+        endDate: formatToUTC(endDate),
+        page,
+        limit,
+      });
+    } else {
+      response = await getLogs({
+        search,
+        service: tab,
+        startDate: formatToUTC(startDate),
+        endDate: formatToUTC(endDate),
+        page,
+        limit,
+      });
     }
-  };
 
-  useEffect(() => {
-    // Fetch logs initially
-    setLoading(true);
-    fetchLogs();
+    let logs =
+      tab === "sshlogs" || tab === "auditlogs"
+        ? response?.result
+        : response.result?.logs || [];
 
-    // Set up interval to call API every 10 seconds
-    const interval = setInterval(() => {
-      fetchLogs();
-    }, 10000);
+    if (tab === "config_AUDIT") {
+      logs = logs.map((log: any) => {
+        const match = log.log.match(/User:\s*(.*?)\s*IP:\s*(.*?)\s*\((.*?)\)\s*(.*)/);
+        return {
+          ...log,
+          user: match ? match[1] : "Unknown",
+          ip: match ? match[2].replace("ACTION:", "") : "Unknown",
+          action: match ? `${match[3]} ${match[4]}`.trim() : "Unknown",
+        };
+      });
+    }
 
-    // Cleanup function to clear interval when component unmounts or dependencies change
-    return () => clearInterval(interval);
-  }, [debouncedSearch, tab, startDate, endDate, page, rowsPerPage,selectedAuditModule]);
+    setLogs(logs);
+    const total =
+      tab === "sshlogs" || tab === "auditlogs"
+        ? response?.total
+        : response?.result?.total || 0;
+    setTotalPages(Math.ceil(total / limit));
+  } catch (error) {
+    console.error("Error fetching logs:", error);
+  } finally {
+    if (showLoading) setLoading(false);
+  }
+};
+ useEffect(() => {
+  // Initial load with spinner
+  fetchLogs(true);
+
+  // Auto-refresh without spinner
+  const interval = setInterval(() => {
+    fetchLogs(false);
+  }, 10000);
+
+  return () => clearInterval(interval);
+}, [debouncedSearch, tab, startDate, endDate, page, rowsPerPage, selectedAuditModule]);
+
 
   const handleDownloadLogs = async (): Promise<void> => {
     if (!downloadStartDate || !downloadEndDate) {
